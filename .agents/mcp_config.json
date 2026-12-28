@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "meshy": {
+      "serverUrl": "https://mcp.meshy.ai/mcp"
+    },
+    "rodin": {
+      "serverUrl": "https://api.hyper3d.com/api/mcp"
+    },
+    "spline": {
+      "serverUrl": "https://mcp.spline.design/mcp"
+    }
+  }
+}
