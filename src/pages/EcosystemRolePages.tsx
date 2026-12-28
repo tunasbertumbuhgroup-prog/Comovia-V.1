@@ -136,13 +136,25 @@ export const SuppliersPage: React.FC<RolePageProps> = ({ onOpenLogin }) => {
       </div>
 
       <div className="mt-10 flex flex-wrap gap-3.5">
+        <Link
+          to="/partners/join"
+          className="inline-flex items-center gap-2 rounded-sm bg-[#6B1D2F] px-6 py-3 text-xs font-semibold text-[#FAF9F6] hover:bg-[#521422] transition-colors"
+        >
+          <span>{activeLanguage.baseCode === 'id' ? 'Daftar di Partner Hub' : 'Apply via Partner Hub'}</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+        <Link
+          to="/partners"
+          className="rounded-sm border border-[#6B1D2F]/35 bg-white px-5 py-3 text-xs font-semibold text-[#6B1D2F] hover:bg-[#6B1D2F]/5"
+        >
+          {activeLanguage.baseCode === 'id' ? 'Pelajari Partner Hub' : 'Partner Hub Overview'}
+        </Link>
         <button
           type="button"
           onClick={() => onOpenLogin('external')}
-          className="inline-flex items-center gap-2 rounded-sm bg-[#6B1D2F] px-6 py-3 text-xs font-semibold text-[#FAF9F6] hover:bg-[#521422] transition-colors"
+          className="rounded-sm border border-[#E5E2DC] bg-white px-5 py-3 text-xs font-semibold text-[#1C1C1E] hover:border-[#6B1D2F]"
         >
-          <span>Sign In / Register as Supplier</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          Sign In as Supplier
         </button>
         <Link
           to="/quality"

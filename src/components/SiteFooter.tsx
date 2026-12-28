@@ -145,6 +145,21 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                 </Link>
               </li>
               <li>
+                <Link to="/partners" className="hover:text-[#6B1D2F] font-medium transition-colors">
+                  COMOVIA Partner Hub
+                </Link>
+              </li>
+              <li>
+                <Link to="/partners/join" className="hover:text-[#1C1C1E] transition-colors">
+                  {activeLanguage.baseCode === 'id' ? 'Daftar Sebagai Mitra (/partners/join)' : 'Become a Partner (/partners/join)'}
+                </Link>
+              </li>
+              <li>
+                <Link to="/hub" className="hover:text-[#1C1C1E] transition-colors">
+                  {activeLanguage.baseCode === 'id' ? 'Workspace Mitra (/hub)' : 'Supplier Hub Workspace (/hub)'}
+                </Link>
+              </li>
+              <li>
                 <Link to="/buyers" className="hover:text-[#1C1C1E] transition-colors">
                   {st.chrome.buyers}
                 </Link>

@@ -168,6 +168,20 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {st.chrome.buyers}
             </NavLink>
+            <NavLink
+              to="/partners"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-sm px-3 py-2.5 text-sm font-medium text-[#6B1D2F] hover:bg-[#F4F2ED]"
+            >
+              COMOVIA Partner Hub
+            </NavLink>
+            <NavLink
+              to="/hub"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-sm px-3 py-2.5 text-sm font-medium text-[#5A5A60] hover:bg-[#F4F2ED] hover:text-[#1C1C1E]"
+            >
+              {activeLanguage.baseCode === 'id' ? 'Workspace Mitra (/hub)' : 'Supplier Hub (/hub)'}
+            </NavLink>
           </nav>
 
           <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-[#E5E2DC] pt-4">

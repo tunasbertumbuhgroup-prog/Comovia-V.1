@@ -18,6 +18,7 @@ import {
   FileSpreadsheet,
   Mail,
   MapPin,
+  Building2,
 } from 'lucide-react';
 import type {
   AgentDefinition,
@@ -89,6 +90,14 @@ const GoogleWorkspaceSuiteView = React.lazy(() =>
 const TradePortsMapView = React.lazy(() =>
   import('./TradePortsMapView').then((m) => ({ default: m.TradePortsMapView }))
 );
+const PartnerHubInternalConsoleView = React.lazy(() =>
+  import('./PartnerHubInternalConsoleView').then((m) => ({
+    default: m.PartnerHubInternalConsoleView,
+  }))
+);
+import type { InternalHubTab } from './PartnerHubInternalConsoleView';
+import type { PartnerHubStateSnapshot } from '../../utils/partnerHub/partnerHubSeed';
+import type { SupplierApplicationStatus } from '../../types/partnerHub';
 import type {
   DirectWorkbookConfig,
   SavedAppsScriptConfig,
@@ -108,6 +117,7 @@ export type WorkspaceTab =
   | 'googleSuite'
   | 'logisticsMap'
   | 'integrations'
+  | 'partnerHub'
   | 'dataLayer';
 
 interface Props {
@@ -189,6 +199,17 @@ interface Props {
     endpointOrUrl: string;
     syncScope: string;
   }) => void;
+  hubState?: PartnerHubStateSnapshot;
+  initialPartnerConsoleTab?: InternalHubTab;
+  onDecideHubSupplierStatus?: (payload: {
+    orgId: string;
+    nextStatus: SupplierApplicationStatus;
+    reasonCode: string;
+    explanation: string;
+    targetDoc?: string;
+  }) => void;
+  onApproveHubCatalogueProduct?: (productId: string, publishToPublic: boolean) => void;
+  onGenerateHubAgreementDraft?: (orgId: string) => void;
 }
 
 export const WorkspaceShell: React.FC<Props> = (props) => {
@@ -218,6 +239,18 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
     { id: 'googleSuite', label: wt.nav.googleSuite, icon: <Mail className="h-4 w-4" /> },
     { id: 'logisticsMap', label: wt.nav.logisticsMap, icon: <MapPin className="h-4 w-4" /> },
     { id: 'integrations', label: wt.nav.integrations, icon: <Link2 className="h-4 w-4" /> },
+    {
+      id: 'partnerHub',
+      label: activeLanguage.baseCode === 'id' ? 'Konsol Partner Hub' : 'Partner Hub Console',
+      icon: <Building2 className="h-4 w-4" />,
+      count:
+        props.hubState?.organizations.filter(
+          (o) =>
+            o.applicationStatus === 'SUBMITTED' ||
+            o.applicationStatus === 'RESUBMITTED' ||
+            o.applicationStatus === 'UNDER_REVIEW'
+        ).length || undefined,
+    },
     { id: 'dataLayer', label: wt.nav.dataLayer, icon: <Database className="h-4 w-4" /> },
   ];
 
@@ -526,6 +559,19 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
               onRetryJob={props.onRetryJob}
             />
           )}
+          {props.activeTab === 'partnerHub' &&
+            props.hubState &&
+            props.onDecideHubSupplierStatus &&
+            props.onApproveHubCatalogueProduct &&
+            props.onGenerateHubAgreementDraft && (
+              <PartnerHubInternalConsoleView
+                hubState={props.hubState}
+                initialSubTab={props.initialPartnerConsoleTab}
+                onDecideSupplierStatus={props.onDecideHubSupplierStatus}
+                onApproveCatalogueProduct={props.onApproveHubCatalogueProduct}
+                onGenerateAgreementDraft={props.onGenerateHubAgreementDraft}
+              />
+            )}
           {props.activeTab === 'dataLayer' && (
             <DataLayerView
               activeAdapter={props.activeAdapter}

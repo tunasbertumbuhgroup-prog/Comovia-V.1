@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AI_AGENTS, ORG_ID, SEED_COMMODITIES } from './data/seedData';
 import {
@@ -86,10 +86,49 @@ const PortalLoginModal = React.lazy(() =>
 const OrderModal = React.lazy(() =>
   import('./components/OrderModal').then((m) => ({ default: m.OrderModal }))
 );
+const PartnerLandingPage = React.lazy(() =>
+  import('./pages/partners/PartnerLandingPage').then((m) => ({ default: m.PartnerLandingPage }))
+);
+const PartnerHelpAndLegalPage = React.lazy(() =>
+  import('./pages/partners/PartnerLandingPage').then((m) => ({ default: m.PartnerHelpAndLegalPage }))
+);
+const PartnerOnboardingWizardPage = React.lazy(() =>
+  import('./pages/partners/PartnerOnboardingWizardPage').then((m) => ({
+    default: m.PartnerOnboardingWizardPage,
+  }))
+);
+const PartnerHubShell = React.lazy(() =>
+  import('./pages/hub/PartnerHubShell').then((m) => ({ default: m.PartnerHubShell }))
+);
 import { OfflineBanner } from './components/OfflineBanner';
 import { FloatingAccountWidget } from './components/FloatingAccountWidget';
 import { ComoviaFullLogo } from './components/BrandMark';
 import { WorkspaceAccessGate } from './components/workspace/WorkspaceAccessGate';
+import type { InternalHubTab } from './components/workspace/PartnerHubInternalConsoleView';
+import type {
+  DocumentCategoryGroup,
+  ExtractedFieldProvenance,
+  HubAuditEvent,
+  HubCatalogueProduct,
+  OperatingLocation,
+  OrderMilestoneState,
+  PartnerAgreementRecord,
+  PartnerDocumentRecord,
+  PartnerOrganization,
+  PartnerTeamMember,
+  SupplierApplicationStatus,
+  SupplierPriceOffer,
+  SupplierTeamRole,
+} from './types/partnerHub';
+import {
+  PARTNER_HUB_TEST_FIXTURES,
+  type PartnerHubStateSnapshot,
+} from './utils/partnerHub/partnerHubSeed';
+import { loadPartnerHubState, savePartnerHubState } from './services/partnerHubStore';
+import {
+  canTransitionCatalogueState,
+  verifyAgreementSignatureAction,
+} from './utils/partnerHub/stateMachines';
 import {
   fetchGasStatus,
   loadDirectWorkbookConfig,
@@ -122,6 +161,19 @@ function ScrollToTopOnRouteChange() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname, search]);
   return null;
+}
+
+function InternalConsoleRouteElement({
+  renderWorkspace,
+}: {
+  renderWorkspace: (tab: InternalHubTab) => React.ReactNode;
+}) {
+  const { section } = useParams<{ section?: string }>();
+  const validTabs: InternalHubTab[] = ['suppliers', 'catalogue', 'commercial', 'contracts', 'governance'];
+  const mapped: InternalHubTab = validTabs.includes(section as InternalHubTab)
+    ? (section as InternalHubTab)
+    : 'suppliers';
+  return <>{renderWorkspace(mapped)}</>;
 }
 
 function ComoviaAppRouter() {
@@ -169,6 +221,8 @@ function ComoviaAppRouter() {
   const [contacts, setContacts] = useState<ContactRecord[]>(SEED_CONTACTS);
   const [orders, setOrders] = useState<OrderRecord[]>(SEED_ORDERS);
   const [connectedApps, setConnectedApps] = useState<ConnectedApp[]>(SEED_CONNECTED_APPS);
+  const [hubState, setHubState] = useState<PartnerHubStateSnapshot>(PARTNER_HUB_TEST_FIXTURES);
+  const [hubReady, setHubReady] = useState(false);
   const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
@@ -341,6 +395,23 @@ function ComoviaAppRouter() {
     if (!ready) return;
     void idbSet<PortalUser | null>(PORTAL_USER_KV_KEY, currentUser);
   }, [ready, currentUser]);
+
+  useEffect(() => {
+    let active = true;
+    void loadPartnerHubState().then((snapshot) => {
+      if (!active) return;
+      setHubState(snapshot);
+      setHubReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hubReady) return;
+    void savePartnerHubState(hubState);
+  }, [hubReady, hubState]);
 
   const syncOfflineOutbox = useCallback(async () => {
     const queued = await getOfflineRfqOutbox();
@@ -1118,7 +1189,983 @@ function ComoviaAppRouter() {
     );
   }
 
-  const isStandaloneShell = location.pathname === '/workspace' || (location.pathname === '/portal' && Boolean(currentUser));
+  const makeHubAuditEvent = (
+    orgId: string,
+    actorName: string,
+    actorRole: string,
+    action: string,
+    entityType: string,
+    entityId: string,
+    summary: string,
+    outcome: HubAuditEvent['outcome'] = 'recorded'
+  ): HubAuditEvent => ({
+    id: `AUD-HUB-${Date.now().toString(36).toUpperCase()}`,
+    organizationId: orgId,
+    actorId: actorName.toLowerCase().replace(/\s+/g, '-'),
+    actorName,
+    actorRole,
+    action,
+    entityType,
+    entityId,
+    outcome,
+    correlationId: `CORR-${Date.now().toString(36).toUpperCase()}`,
+    timestamp: new Date().toISOString(),
+    summary,
+  });
+
+  const handleCompletePartnerOnboarding = (payload: {
+    org: PartnerOrganization;
+    ownerMember: PartnerTeamMember;
+    docs: PartnerDocumentRecord[];
+  }) => {
+    setHubState((prev) => ({
+      ...prev,
+      activeSupplierOrgId: payload.org.id,
+      organizations: [payload.org, ...prev.organizations],
+      teamMembers: [payload.ownerMember, ...prev.teamMembers],
+      documents: [...payload.docs, ...prev.documents],
+      auditEvents: [
+        makeHubAuditEvent(
+          payload.org.id,
+          payload.org.primaryContactName,
+          'organization_owner',
+          'PARTNER_APPLICATION_SUBMITTED',
+          'partner_application',
+          payload.org.id,
+          `${payload.org.legalName} mengajukan kemitraan (${payload.org.categories.join(', ')}). Menunggu verifikasi internal.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+    upsertContact({
+      type: 'supplier',
+      name: payload.org.primaryContactName,
+      companyName: payload.org.legalName,
+      email: payload.org.primaryEmail,
+      phone: payload.org.primaryPhone || '',
+      countryOrCity: payload.org.country,
+      commodityFocus: payload.org.categories.join(', '),
+      source: 'supplier_sync',
+      notes: `Partner Hub Application ${payload.org.id} submitted (${payload.docs.length} docs).`,
+    });
+  };
+
+  const handleHubUpdateOrg = (orgId: string, patch: Partial<PartnerOrganization>) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => ({
+      ...prev,
+      organizations: prev.organizations.map((o) =>
+        o.id === orgId ? { ...o, ...patch, updatedAt: now } : o
+      ),
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Partner Admin',
+          'company_admin',
+          'ORGANIZATION_PROFILE_UPDATED',
+          'organization',
+          orgId,
+          'Data profil organisasi mitra diperbarui.'
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubAddLocation = (orgId: string, loc: OperatingLocation) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => ({
+      ...prev,
+      organizations: prev.organizations.map((o) =>
+        o.id === orgId ? { ...o, locations: [...o.locations, loc], updatedAt: now } : o
+      ),
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Partner Admin',
+          'company_admin',
+          'OPERATING_LOCATION_ADDED',
+          'location',
+          loc.id,
+          `Lokasi ${loc.name} (${loc.regionCity}) ditambahkan.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubInviteMember = (
+    orgId: string,
+    payload: { name: string; email: string; role: SupplierTeamRole }
+  ) => {
+    const memberId = `MEM-${Date.now().toString(36).toUpperCase()}`;
+    const newMember: PartnerTeamMember = {
+      id: memberId,
+      organizationId: orgId,
+      userId: `USR-${Date.now().toString(36).toUpperCase()}`,
+      name: payload.name.trim(),
+      email: payload.email.trim().toLowerCase(),
+      role: payload.role,
+      status: 'invited',
+      expiresAt: new Date(Date.now() + 7 * 86400_000).toISOString(),
+    };
+    setHubState((prev) => ({
+      ...prev,
+      teamMembers: [...prev.teamMembers, newMember],
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Organization Owner',
+          'organization_owner',
+          'TEAM_MEMBER_INVITED',
+          'team_member',
+          memberId,
+          `Undangan peran ${payload.role} dikirim ke ${newMember.email}.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubRevokeMember = (orgId: string, memberId: string) => {
+    setHubState((prev) => ({
+      ...prev,
+      teamMembers: prev.teamMembers.map((m) =>
+        m.id === memberId && m.organizationId === orgId ? { ...m, status: 'revoked' } : m
+      ),
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Organization Owner',
+          'organization_owner',
+          'TEAM_MEMBER_REVOKED',
+          'team_member',
+          memberId,
+          `Akses anggota ${memberId} dicabut.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubTransferOwnership = (orgId: string, targetMemberId: string) => {
+    setHubState((prev) => ({
+      ...prev,
+      teamMembers: prev.teamMembers.map((m) => {
+        if (m.organizationId !== orgId) return m;
+        if (m.id === targetMemberId) return { ...m, role: 'organization_owner', status: 'active' };
+        if (m.role === 'organization_owner') return { ...m, role: 'company_admin' };
+        return m;
+      }),
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Organization Owner',
+          'organization_owner',
+          'OWNERSHIP_TRANSFERRED',
+          'organization',
+          orgId,
+          `Pengalihan hak Organization Owner kepada ${targetMemberId} tercatat.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubResubmitApplication = (orgId: string, note: string) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => ({
+      ...prev,
+      organizations: prev.organizations.map((o) =>
+        o.id === orgId ? { ...o, applicationStatus: 'RESUBMITTED', updatedAt: now } : o
+      ),
+      verificationDecisions: [
+        {
+          id: `VER-${Date.now().toString(36).toUpperCase()}`,
+          organizationId: orgId,
+          fromStatus: 'NEEDS_REVISION',
+          toStatus: 'RESUBMITTED',
+          actorId: 'PARTNER-OWNER',
+          actorName: 'Mitra Pengaju',
+          actorRole: 'onboarding_verifier',
+          reasonCode: 'PARTNER_RESUBMISSION',
+          explanation: note,
+          timestamp: now,
+        },
+        ...prev.verificationDecisions,
+      ],
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Partner Owner',
+          'organization_owner',
+          'APPLICATION_RESUBMITTED',
+          'partner_application',
+          orgId,
+          `Revisi pengajuan dikirim ulang: ${note}`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubUploadDocumentVersion = (
+    orgId: string,
+    payload: {
+      categoryGroup: DocumentCategoryGroup;
+      documentType: string;
+      fileName: string;
+      mimeType: string;
+      sizeBytes: number;
+    }
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => {
+      const existingVersions = prev.documents.filter(
+        (d) => d.organizationId === orgId && d.documentType === payload.documentType
+      );
+      const nextVersion = existingVersions.reduce((max, d) => Math.max(max, d.version), 0) + 1;
+      const newDoc: PartnerDocumentRecord = {
+        id: `DOC-${Date.now().toString(36).toUpperCase()}`,
+        organizationId: orgId,
+        categoryGroup: payload.categoryGroup,
+        documentType: payload.documentType,
+        fileName: payload.fileName,
+        mimeType: payload.mimeType,
+        sizeBytes: payload.sizeBytes,
+        objectKey: `private/${orgId}/${payload.documentType}/v${nextVersion}`,
+        checksumSha256: `sha256-v${nextVersion}-${Date.now().toString(36)}`,
+        verificationStatus: 'UPLOADED',
+        version: nextVersion,
+        uploadedBy: 'Partner Document Upload',
+        uploadedAt: now,
+      };
+      return {
+        ...prev,
+        documents: [newDoc, ...prev.documents],
+        auditEvents: [
+          makeHubAuditEvent(
+            orgId,
+            'Partner Uploader',
+            'document_manager',
+            'DOCUMENT_VERSION_UPLOADED',
+            'document',
+            newDoc.id,
+            `Versi v${nextVersion} dokumen ${payload.documentType} (${payload.fileName}) diunggah.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleHubSignAgreement = (
+    orgId: string,
+    payload: {
+      agreementId: string;
+      signerName: string;
+      signerAuthority: string;
+      explicitConsent: boolean;
+    }
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => {
+      let signedSucceeded = false;
+      const updatedAgreements = prev.agreements.map((agr) => {
+        if (agr.id !== payload.agreementId || agr.organizationId !== orgId) return agr;
+        const result = verifyAgreementSignatureAction(agr, {
+          agreementId: agr.id,
+          versionNumber: agr.versionNumber,
+          versionHash: agr.versionHash,
+          signerParty: 'partner',
+          signerUserId: orgId,
+          signerName: payload.signerName.trim(),
+          signerAuthority: payload.signerAuthority.trim(),
+          psreProvider: 'PSrE Terdaftar (Alur Persetujuan Terautentikasi)',
+          explicitConsentConfirmed: payload.explicitConsent,
+          stampImageOnly: false,
+        });
+        if (!result.valid || !result.nextStatus) return agr;
+        signedSucceeded = true;
+        return {
+          ...agr,
+          status: result.nextStatus,
+          signatures: [
+            ...agr.signatures,
+            {
+              id: `SIG-${Date.now().toString(36).toUpperCase()}`,
+              agreementId: agr.id,
+              versionNumber: agr.versionNumber,
+              versionHash: agr.versionHash,
+              signerParty: 'partner' as const,
+              signerUserId: orgId,
+              signerName: payload.signerName.trim(),
+              signerAuthority: payload.signerAuthority.trim(),
+              psreProvider: 'PSrE Terdaftar (Alur Persetujuan Terautentikasi)',
+              explicitConsentConfirmed: true,
+              stampImageOnly: false,
+              signedAt: now,
+            },
+          ],
+          updatedAt: now,
+        };
+      });
+      return {
+        ...prev,
+        agreements: updatedAgreements,
+        organizations: signedSucceeded
+          ? prev.organizations.map((o) =>
+              o.id === orgId ? { ...o, applicationStatus: 'ACTIVE', updatedAt: now } : o
+            )
+          : prev.organizations,
+        auditEvents: [
+          makeHubAuditEvent(
+            orgId,
+            payload.signerName,
+            'organization_owner',
+            signedSucceeded ? 'AGREEMENT_EXECUTED_BY_PARTNER' : 'AGREEMENT_SIGNATURE_BLOCKED',
+            'agreement',
+            payload.agreementId,
+            signedSucceeded
+              ? `Perjanjian ${payload.agreementId} ditandatangani dengan persetujuan eksplisit.`
+              : `Penandatanganan ${payload.agreementId} ditolak aturan versi/otoritas.`,
+            signedSucceeded ? 'allowed' : 'denied'
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleHubCreateCatalogueDraft = (product: HubCatalogueProduct) => {
+    setHubState((prev) => ({
+      ...prev,
+      catalogueProducts: [product, ...prev.catalogueProducts],
+      auditEvents: [
+        makeHubAuditEvent(
+          product.organizationId,
+          'Partner Catalogue',
+          'sales_commercial',
+          'CATALOGUE_DRAFT_CREATED',
+          'catalogue_product',
+          product.id,
+          `Draf katalog "${product.productMasterName}" (${product.submissionMode}) dibuat dalam status ${product.state}.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubConfirmCatalogueProvenance = (
+    productId: string,
+    updatedProvenance: ExtractedFieldProvenance[],
+    finalAttrs: Record<string, string>
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => {
+      const target = prev.catalogueProducts.find((p) => p.id === productId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        catalogueProducts: prev.catalogueProducts.map((p) =>
+          p.id === productId
+            ? {
+                ...p,
+                provenanceFields: updatedProvenance,
+                attributes: finalAttrs,
+                state: 'SUBMITTED',
+                updatedAt: now,
+              }
+            : p
+        ),
+        auditEvents: [
+          makeHubAuditEvent(
+            target.organizationId,
+            'Partner Reviewer',
+            'sales_commercial',
+            'AI_PROVENANCE_CONFIRMED_AND_SUBMITTED',
+            'catalogue_product',
+            productId,
+            `Atribut draf AI pada "${target.productMasterName}" dikonfirmasi pemasok & diajukan untuk peninjauan internal.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleHubSubmitPrivateOffer = (offer: SupplierPriceOffer) => {
+    setHubState((prev) => ({
+      ...prev,
+      priceOffers: [offer, ...prev.priceOffers],
+      auditEvents: [
+        makeHubAuditEvent(
+          offer.organizationId,
+          'Sales / Commercial',
+          'sales_commercial',
+          'PRIVATE_PRICE_SUBMITTED',
+          'supplier_offer',
+          offer.id,
+          `Penawaran privat ${offer.currency} ${offer.finalOfferedPrice}/${offer.priceUnit} dikirim (Basic/Confidential).`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubSubmitRfqQuote = (
+    orgId: string,
+    payload: {
+      rfqId: string;
+      finalOfferedPrice: number;
+      currency: 'IDR' | 'USD' | 'EUR' | 'SGD';
+      priceUnit: string;
+      availabilityNote: string;
+    }
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => {
+      const existingCount = prev.quotations.filter(
+        (q) => q.rfqId === payload.rfqId && q.organizationId === orgId
+      ).length;
+      const nextVersion = existingCount + 1;
+      const quoteId = `QUO-${Date.now().toString(36).toUpperCase()}`;
+      return {
+        ...prev,
+        quotations: [
+          {
+            id: quoteId,
+            rfqId: payload.rfqId,
+            organizationId: orgId,
+            version: nextVersion,
+            finalOfferedPrice: payload.finalOfferedPrice,
+            currency: payload.currency,
+            priceUnit: payload.priceUnit,
+            availabilityNote: payload.availabilityNote,
+            clarifications: [],
+            submittedAt: now,
+          },
+          ...prev.quotations,
+        ],
+        rfqs: prev.rfqs.map((r) =>
+          r.id === payload.rfqId ? { ...r, lifecycle: 'QUOTE_SUBMITTED' } : r
+        ),
+        auditEvents: [
+          makeHubAuditEvent(
+            orgId,
+            'Sales / Commercial',
+            'sales_commercial',
+            'RFQ_QUOTATION_SUBMITTED',
+            'quotation',
+            quoteId,
+            `Revisi kuotasi v${nextVersion} dikirim untuk ${payload.rfqId}.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleHubUpdateOrderMilestone = (
+    orderId: string,
+    milestone: OrderMilestoneState,
+    shipmentRef?: string
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => {
+      const target = prev.orders.find((o) => o.id === orderId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                milestone,
+                shipmentReference: shipmentRef?.trim() || o.shipmentReference,
+                updatedAt: now,
+              }
+            : o
+        ),
+        auditEvents: [
+          makeHubAuditEvent(
+            target.organizationId,
+            'Logistics Coordinator',
+            'logistics',
+            'ORDER_MILESTONE_UPDATED',
+            'order',
+            orderId,
+            `Status pengiriman ${target.orderNumber} diperbarui ke ${milestone}.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleHubRespondCapa = (
+    issueId: string,
+    containment: string,
+    rootCause: string,
+    correctiveAction: string
+  ) => {
+    setHubState((prev) => {
+      const target = prev.qualityIssues.find((q) => q.id === issueId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        qualityIssues: prev.qualityIssues.map((q) =>
+          q.id === issueId
+            ? {
+                ...q,
+                containmentAction: containment,
+                rootCause,
+                correctiveAction,
+                status: 'supplier_responded',
+              }
+            : q
+        ),
+        auditEvents: [
+          makeHubAuditEvent(
+            target.organizationId,
+            'Quality Manager',
+            'quality_manager',
+            'CAPA_RESPONSE_SUBMITTED',
+            'quality_issue',
+            issueId,
+            `Tanggapan CAPA dikirim untuk batch ${target.batchLot}.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleHubSendMessage = (
+    conversationId: string,
+    senderEmail: string,
+    senderRole: string,
+    body: string
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => {
+      const target = prev.conversations.find((c) => c.id === conversationId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        conversations: prev.conversations.map((c) =>
+          c.id === conversationId
+            ? {
+                ...c,
+                messages: [
+                  ...c.messages,
+                  {
+                    id: `M-${Date.now().toString(36)}`,
+                    senderEmail,
+                    senderRole,
+                    body,
+                    sentAt: now,
+                  },
+                ],
+              }
+            : c
+        ),
+      };
+    });
+  };
+
+  const handleHubCreateTicket = (
+    orgId: string,
+    payload: {
+      category: 'onboarding' | 'documents' | 'catalogue' | 'pricing_rfq' | 'orders_quality' | 'account_security';
+      subject: string;
+      description: string;
+    }
+  ) => {
+    const now = new Date().toISOString();
+    const ticketId = `TKT-${Date.now().toString(36).toUpperCase()}`;
+    setHubState((prev) => ({
+      ...prev,
+      tickets: [
+        {
+          id: ticketId,
+          organizationId: orgId,
+          category: payload.category,
+          priority: 'normal',
+          subject: payload.subject,
+          description: payload.description,
+          assignedTeam: 'Partner Support Desk',
+          status: 'OPEN',
+          createdBy: 'Partner User',
+          createdAt: now,
+          updatedAt: now,
+        },
+        ...prev.tickets,
+      ],
+      auditEvents: [
+        makeHubAuditEvent(
+          orgId,
+          'Partner User',
+          'organization_owner',
+          'SUPPORT_TICKET_CREATED',
+          'ticket',
+          ticketId,
+          `Tiket dukungan "${payload.subject}" dibuka.`
+        ),
+        ...prev.auditEvents,
+      ],
+    }));
+  };
+
+  const handleHubSubmitIdea = (
+    orgId: string,
+    payload: {
+      submissionType: 'criticism_feedback' | 'product_idea' | 'market_opportunity' | 'process_improvement' | 'innovation_tech' | 'partnership_proposal';
+      titleOrTopic: string;
+      summary: string;
+      anonymous: boolean;
+    }
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => ({
+      ...prev,
+      ideas: [
+        {
+          id: `IDEA-${Date.now().toString(36).toUpperCase()}`,
+          organizationId: payload.anonymous ? undefined : orgId,
+          anonymous: payload.anonymous,
+          submissionType: payload.submissionType,
+          titleOrTopic: payload.titleOrTopic,
+          summary: payload.summary,
+          createdAt: now,
+        },
+        ...prev.ideas,
+      ],
+    }));
+  };
+
+  const handleHubCreateSupportRequest = (
+    orgId: string,
+    payload: {
+      needType: 'material_supply' | 'equipment' | 'quality_upgrade' | 'working_capital_evaluation';
+      shortNeedDescription: string;
+    }
+  ) => {
+    const now = new Date().toISOString();
+    setHubState((prev) => ({
+      ...prev,
+      supportRequests: [
+        {
+          id: `SUPREQ-${Date.now().toString(36).toUpperCase()}`,
+          organizationId: orgId,
+          needType: payload.needType,
+          shortNeedDescription: payload.shortNeedDescription,
+          stage: 'submitted',
+          nonGuaranteeAcknowledged: true,
+          createdAt: now,
+        },
+        ...prev.supportRequests,
+      ],
+    }));
+  };
+
+  const handleInternalDecideSupplierStatus = (payload: {
+    orgId: string;
+    nextStatus: SupplierApplicationStatus;
+    reasonCode: string;
+    explanation: string;
+    targetDoc?: string;
+  }) => {
+    const now = new Date().toISOString();
+    const reviewerName = currentUser?.name || fbUser?.email || 'COMOVIA Compliance Reviewer';
+    setHubState((prev) => {
+      const targetOrg = prev.organizations.find((o) => o.id === payload.orgId);
+      if (!targetOrg) return prev;
+      return {
+        ...prev,
+        organizations: prev.organizations.map((o) =>
+          o.id === payload.orgId
+            ? { ...o, applicationStatus: payload.nextStatus, updatedAt: now }
+            : o
+        ),
+        verificationDecisions: [
+          {
+            id: `VER-${Date.now().toString(36).toUpperCase()}`,
+            organizationId: payload.orgId,
+            fromStatus: targetOrg.applicationStatus,
+            toStatus: payload.nextStatus,
+            actorId: fbUser?.uid || 'INT-REVIEWER',
+            actorName: reviewerName,
+            actorRole: 'compliance_reviewer',
+            reasonCode: payload.reasonCode,
+            explanation: payload.explanation,
+            revisions:
+              payload.nextStatus === 'NEEDS_REVISION' && payload.targetDoc
+                ? [
+                    {
+                      id: `REV-${Date.now().toString(36).toUpperCase()}`,
+                      targetSection: 'documents',
+                      targetFieldOrDoc: payload.targetDoc,
+                      reasonCode: payload.reasonCode,
+                      explanation: payload.explanation,
+                      requestedBy: reviewerName,
+                      requestedAt: now,
+                    },
+                  ]
+                : undefined,
+            timestamp: now,
+          },
+          ...prev.verificationDecisions,
+        ],
+        auditEvents: [
+          makeHubAuditEvent(
+            payload.orgId,
+            reviewerName,
+            'compliance_reviewer',
+            `SUPPLIER_STATUS_${payload.nextStatus}`,
+            'partner_application',
+            payload.orgId,
+            `${targetOrg.legalName} diputuskan menjadi ${payload.nextStatus} (${payload.explanation}).`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleInternalApproveCatalogueProduct = (productId: string, publishToPublic: boolean) => {
+    const now = new Date().toISOString();
+    const actorName = currentUser?.name || fbUser?.email || 'COMOVIA Catalogue Publisher';
+    setHubState((prev) => {
+      const target = prev.catalogueProducts.find((p) => p.id === productId);
+      if (!target) return prev;
+      const nextState = publishToPublic ? 'PUBLISHED' : 'APPROVED_INTERNAL';
+      const transition = canTransitionCatalogueState(
+        target.state,
+        nextState,
+        publishToPublic ? 'catalogue_publisher' : 'internal_reviewer',
+        true
+      );
+      if (!transition.allowed) return prev;
+
+      if (publishToPublic) {
+        const org = prev.organizations.find((o) => o.id === target.organizationId);
+        const mappedDiv: PublishedCatalogItem['division'] =
+          target.categorySchema === 'food_beverage'
+            ? 'fmcg'
+            : target.categorySchema === 'services'
+            ? 'tech'
+            : 'commodities';
+        setCatalogItems((catPrev) => {
+          if (catPrev.some((c) => c.recordId === target.id)) {
+            return catPrev.map((c) =>
+              c.recordId === target.id ? { ...c, publishedToPublic: true, updatedAt: now } : c
+            );
+          }
+          const syncedItem: PublishedCatalogItem = {
+            recordId: target.id,
+            orgId: ORG_ID,
+            name: target.productMasterName,
+            division: mappedDiv,
+            isCoreFocus: true,
+            categoryLabel: 'Partner Hub Verified',
+            productCategory: target.categorySchema,
+            supplierCompany: org?.tradingName || org?.legalName || target.organizationId,
+            originOrVendor: target.originLocation,
+            unit: target.unit,
+            currency: 'IDR',
+            supplierBasePrice: 0,
+            feePercent: 12,
+            publicPrice: 0,
+            stockStatus: 'in_stock',
+            moqLabel: target.moqLabel || 'By RFQ',
+            summary: target.summary,
+            specifications: Object.entries(target.attributes).map(([k, v]) => `${k}: ${v}`),
+            publishedToPublic: true,
+            assetKind: 'seeded',
+            source: 'supplier_upload',
+            createdAt: now,
+            updatedAt: now,
+          };
+          return [syncedItem, ...catPrev];
+        });
+      }
+
+      return {
+        ...prev,
+        catalogueProducts: prev.catalogueProducts.map((p) =>
+          p.id === productId
+            ? {
+                ...p,
+                state: nextState,
+                approvedBy: !publishToPublic ? actorName : p.approvedBy || actorName,
+                publishedBy: publishToPublic ? actorName : p.publishedBy,
+                updatedAt: now,
+              }
+            : p
+        ),
+        auditEvents: [
+          makeHubAuditEvent(
+            target.organizationId,
+            actorName,
+            publishToPublic ? 'catalogue_publisher' : 'catalogue_editor',
+            publishToPublic ? 'CATALOGUE_PUBLISHED_TO_BUYERS' : 'CATALOGUE_APPROVED_INTERNAL',
+            'catalogue_product',
+            productId,
+            publishToPublic
+              ? `"${target.productMasterName}" lolos gerbang publikasi pembeli.`
+              : `"${target.productMasterName}" disetujui untuk penggunaan internal.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleInternalGenerateAgreementDraft = (orgId: string) => {
+    const now = new Date().toISOString();
+    const actorName = currentUser?.name || fbUser?.email || 'COMOVIA Legal Signatory';
+    setHubState((prev) => {
+      const targetOrg = prev.organizations.find((o) => o.id === orgId);
+      if (!targetOrg) return prev;
+      const agreementId = `AGR-${Date.now().toString(36).toUpperCase()}`;
+      const versionHash = `sha256-${Date.now().toString(36)}`;
+      const newAgreement: PartnerAgreementRecord = {
+        id: agreementId,
+        organizationId: orgId,
+        templateCode: 'COMOVIA-PARTNER-STD-ID-V1',
+        title: `Perjanjian Kemitraan COMOVIA — ${targetOrg.legalName}`,
+        versionNumber: 1,
+        versionHash,
+        status: 'AWAITING_PARTNER_SIGNATURE',
+        clausesSummary:
+          'Kerahasiaan harga pemasok, pengendalian mutu pra-muat, ketepatan dokumen, dan tata kelola penyelesaian sengketa.',
+        blockingMissingVariables: [],
+        signatures: [
+          {
+            id: `SIG-INT-${Date.now().toString(36).toUpperCase()}`,
+            agreementId,
+            versionNumber: 1,
+            versionHash,
+            signerParty: 'internal',
+            signerUserId: fbUser?.uid || 'INT-LEGAL',
+            signerName: actorName,
+            signerAuthority: 'Authorized COMOVIA Signatory',
+            psreProvider: 'PSrE Terdaftar (Internal Authorized Signatory)',
+            explicitConsentConfirmed: true,
+            stampImageOnly: false,
+            signedAt: now,
+          },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+      return {
+        ...prev,
+        organizations: prev.organizations.map((o) =>
+          o.id === orgId ? { ...o, applicationStatus: 'PARTNER_SIGNATURE', updatedAt: now } : o
+        ),
+        agreements: [newAgreement, ...prev.agreements],
+        auditEvents: [
+          makeHubAuditEvent(
+            orgId,
+            actorName,
+            'legal_contract_reviewer',
+            'AGREEMENT_GENERATED_AND_INTERNAL_SIGNED',
+            'agreement',
+            agreementId,
+            `Draf perjanjian terkunci diterbitkan & ditandatangani internal; menunggu persetujuan mitra.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const renderProtectedWorkspace = (
+    forcedTab?: WorkspaceTab,
+    initialPartnerConsoleTab?: InternalHubTab
+  ) => (
+    <WorkspaceAccessGate
+      authResolved={authResolved}
+      fbUser={fbUser}
+      onRefreshUser={(updated) => {
+        setFbUser(updated);
+        setAuthTick((n) => n + 1);
+      }}
+      onOpenInternalLogin={() => handleOpenLogin('internal')}
+      onSignOut={handleSignOut}
+      onBackToSite={() => navigate('/')}
+    >
+      <WorkspaceShell
+        activeTab={forcedTab ?? workspaceTab}
+        onChangeTab={(next) => {
+          if (forcedTab && next !== 'partnerHub') {
+            navigate('/workspace');
+          }
+          setWorkspaceTab(next);
+        }}
+        role={role}
+        onChangeRole={setRole}
+        commodities={SEED_COMMODITIES}
+        rfqs={rfqs}
+        suppliers={suppliers}
+        approvals={approvals}
+        jobs={jobs}
+        auditLogs={auditLogs}
+        agents={AI_AGENTS}
+        activeAdapter={localAdapter.getStatus()}
+        sheetsAdapter={sheetsAdapter.getStatus()}
+        costingSeed={costingSeed}
+        onBackToSite={() => navigate('/')}
+        onTransitionRfqStatus={handleTransitionRfqStatus}
+        onAddSupplier={handleAddSupplier}
+        onOpenCostingFromRfq={(commodityId, quantityMt, rfqId) => {
+          setCostingSeed({ commodityId, quantityMt, rfqId });
+          setWorkspaceTab('costing');
+        }}
+        onSubmitCostingApproval={handleSubmitCostingApproval}
+        onDecideApproval={handleDecideApproval}
+        onRetryJob={handleRetryJob}
+        contacts={contacts}
+        orders={orders}
+        catalogItems={catalogItems}
+        connectedApps={connectedApps}
+        currentUser={currentUser}
+        gasConfig={gasConfig}
+        serverGasConfigured={serverGasConfigured}
+        directWorkbook={directWorkbook}
+        onGasConfigChange={handleGasConfigChange}
+        onDirectWorkbookChange={handleDirectWorkbookChange}
+        onLogGasAudit={(action, entityId, details) =>
+          appendAudit(action, entityId, 'AI_GOVERNANCE', details)
+        }
+        onSignOut={handleSignOut}
+        onAddContact={handleAddContact}
+        onLogContactActivity={handleLogContactActivity}
+        onSaveRfqToContacts={handleSaveRfqToContacts}
+        onPublishCatalogItem={handlePublishCatalogItem}
+        onUpdateCatalogStock={handleUpdateCatalogStock}
+        onToggleCatalogPublish={handleToggleCatalogPublish}
+        onDeleteCatalogItem={handleDeleteCatalogItem}
+        onSaveConnectedApp={handleSaveConnectedApp}
+        onAddConnectedApp={handleAddConnectedApp}
+        hubState={hubState}
+        initialPartnerConsoleTab={initialPartnerConsoleTab}
+        onDecideHubSupplierStatus={handleInternalDecideSupplierStatus}
+        onApproveHubCatalogueProduct={handleInternalApproveCatalogueProduct}
+        onGenerateHubAgreementDraft={handleInternalGenerateAgreementDraft}
+      />
+    </WorkspaceAccessGate>
+  );
+
+  const isStandaloneShell =
+    location.pathname === '/workspace' ||
+    location.pathname === '/hub' ||
+    location.pathname.startsWith('/hub/') ||
+    location.pathname === '/internal' ||
+    location.pathname.startsWith('/internal/') ||
+    (location.pathname === '/portal' && Boolean(currentUser));
 
   const routeContent = (
     <Suspense
@@ -1216,72 +2263,89 @@ function ComoviaAppRouter() {
             )
           }
         />
+        <Route path="/partners" element={<PartnerLandingPage onOpenLogin={handleOpenLogin} />} />
         <Route
-          path="/workspace"
+          path="/partners/join"
+          element={<PartnerOnboardingWizardPage onCompleteSubmission={handleCompletePartnerOnboarding} />}
+        />
+        <Route
+          path="/partners/sign-in"
+          element={<PartnerLandingPage onOpenLogin={handleOpenLogin} />}
+        />
+        <Route path="/partners/help" element={<PartnerHelpAndLegalPage mode="help" />} />
+        <Route path="/partners/legal/privacy" element={<PartnerHelpAndLegalPage mode="privacy" />} />
+        <Route path="/partners/legal/terms" element={<PartnerHelpAndLegalPage mode="terms" />} />
+        <Route
+          path="/hub"
           element={
-            <WorkspaceAccessGate
-              authResolved={authResolved}
-              fbUser={fbUser}
-              onRefreshUser={(updated) => {
-                setFbUser(updated);
-                setAuthTick((n) => n + 1);
-              }}
-              onOpenInternalLogin={() => handleOpenLogin('internal')}
-              onSignOut={handleSignOut}
-              onBackToSite={() => navigate('/')}
-            >
-              <WorkspaceShell
-                activeTab={workspaceTab}
-                onChangeTab={setWorkspaceTab}
-                role={role}
-                onChangeRole={setRole}
-                commodities={SEED_COMMODITIES}
-                rfqs={rfqs}
-                suppliers={suppliers}
-                approvals={approvals}
-                jobs={jobs}
-                auditLogs={auditLogs}
-                agents={AI_AGENTS}
-                activeAdapter={localAdapter.getStatus()}
-                sheetsAdapter={sheetsAdapter.getStatus()}
-                costingSeed={costingSeed}
-                onBackToSite={() => navigate('/')}
-                onTransitionRfqStatus={handleTransitionRfqStatus}
-                onAddSupplier={handleAddSupplier}
-                onOpenCostingFromRfq={(commodityId, quantityMt, rfqId) => {
-                  setCostingSeed({ commodityId, quantityMt, rfqId });
-                  setWorkspaceTab('costing');
-                }}
-                onSubmitCostingApproval={handleSubmitCostingApproval}
-                onDecideApproval={handleDecideApproval}
-                onRetryJob={handleRetryJob}
-                contacts={contacts}
-                orders={orders}
-                catalogItems={catalogItems}
-                connectedApps={connectedApps}
-                currentUser={currentUser}
-                gasConfig={gasConfig}
-                serverGasConfigured={serverGasConfigured}
-                directWorkbook={directWorkbook}
-                onGasConfigChange={handleGasConfigChange}
-                onDirectWorkbookChange={handleDirectWorkbookChange}
-                onLogGasAudit={(action, entityId, details) =>
-                  appendAudit(action, entityId, 'AI_GOVERNANCE', details)
-                }
-                onSignOut={handleSignOut}
-                onAddContact={handleAddContact}
-                onLogContactActivity={handleLogContactActivity}
-                onSaveRfqToContacts={handleSaveRfqToContacts}
-                onPublishCatalogItem={handlePublishCatalogItem}
-                onUpdateCatalogStock={handleUpdateCatalogStock}
-                onToggleCatalogPublish={handleToggleCatalogPublish}
-                onDeleteCatalogItem={handleDeleteCatalogItem}
-                onSaveConnectedApp={handleSaveConnectedApp}
-                onAddConnectedApp={handleAddConnectedApp}
-              />
-            </WorkspaceAccessGate>
+            <PartnerHubShell
+              hubState={hubState}
+              onSelectActiveOrg={(orgId) =>
+                setHubState((prev) => ({ ...prev, activeSupplierOrgId: orgId }))
+              }
+              onUpdateOrg={handleHubUpdateOrg}
+              onAddLocation={handleHubAddLocation}
+              onInviteMember={handleHubInviteMember}
+              onRevokeMember={handleHubRevokeMember}
+              onTransferOwnership={handleHubTransferOwnership}
+              onResubmitApplication={handleHubResubmitApplication}
+              onUploadDocumentVersion={handleHubUploadDocumentVersion}
+              onSignAgreement={handleHubSignAgreement}
+              onCreateCatalogueDraft={handleHubCreateCatalogueDraft}
+              onConfirmCatalogueProvenance={handleHubConfirmCatalogueProvenance}
+              onSubmitPrivateOffer={handleHubSubmitPrivateOffer}
+              onSubmitRfqQuote={handleHubSubmitRfqQuote}
+              onUpdateOrderMilestone={handleHubUpdateOrderMilestone}
+              onRespondCapa={handleHubRespondCapa}
+              onSendMessage={handleHubSendMessage}
+              onCreateTicket={handleHubCreateTicket}
+              onSubmitIdea={handleHubSubmitIdea}
+              onCreateSupportRequest={handleHubCreateSupportRequest}
+            />
           }
         />
+        <Route
+          path="/hub/:section"
+          element={
+            <PartnerHubShell
+              hubState={hubState}
+              onSelectActiveOrg={(orgId) =>
+                setHubState((prev) => ({ ...prev, activeSupplierOrgId: orgId }))
+              }
+              onUpdateOrg={handleHubUpdateOrg}
+              onAddLocation={handleHubAddLocation}
+              onInviteMember={handleHubInviteMember}
+              onRevokeMember={handleHubRevokeMember}
+              onTransferOwnership={handleHubTransferOwnership}
+              onResubmitApplication={handleHubResubmitApplication}
+              onUploadDocumentVersion={handleHubUploadDocumentVersion}
+              onSignAgreement={handleHubSignAgreement}
+              onCreateCatalogueDraft={handleHubCreateCatalogueDraft}
+              onConfirmCatalogueProvenance={handleHubConfirmCatalogueProvenance}
+              onSubmitPrivateOffer={handleHubSubmitPrivateOffer}
+              onSubmitRfqQuote={handleHubSubmitRfqQuote}
+              onUpdateOrderMilestone={handleHubUpdateOrderMilestone}
+              onRespondCapa={handleHubRespondCapa}
+              onSendMessage={handleHubSendMessage}
+              onCreateTicket={handleHubCreateTicket}
+              onSubmitIdea={handleHubSubmitIdea}
+              onCreateSupportRequest={handleHubCreateSupportRequest}
+            />
+          }
+        />
+        <Route
+          path="/internal"
+          element={renderProtectedWorkspace('partnerHub', 'suppliers')}
+        />
+        <Route
+          path="/internal/:section"
+          element={
+            <InternalConsoleRouteElement
+              renderWorkspace={(consoleTab) => renderProtectedWorkspace('partnerHub', consoleTab)}
+            />
+          }
+        />
+        <Route path="/workspace" element={renderProtectedWorkspace()} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
