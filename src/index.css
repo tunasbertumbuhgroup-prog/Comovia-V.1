@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Brand & Editorial Design Tokens */
+  --color-canvas: #FAF9F6;
+  --color-surface-warm: #F4F2ED;
+  --color-charcoal: #1C1C1E;
+  --color-slate-muted: #5A5A60;
+  --color-maroon: #6B1D2F;
+  --color-maroon-hover: #521422;
+  --color-hairline: #E5E2DC;
+
+  /* Legacy operational tokens preserved for Workspace / Portal parity */
+  --color-navy-950: #070C16;
+  --color-navy-900: #0B1220;
+  --color-navy-800: #131D31;
+  --color-navy-700: #1E2C47;
+  --color-burgundy-700: #521422;
+  --color-burgundy-600: #6B1D2F;
+  --color-burgundy-500: #87263C;
+  --color-gold-600: #9B7B3A;
+  --color-gold-500: #B89348;
+  --color-gold-400: #C5A25D;
+  --color-gold-300: #DAC088;
+  --color-ivory: #FAF9F6;
+  --color-surface: #FFFFFF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #FAF9F6;
+    color: #1C1C1E;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .prose-measure {
+    max-width: 68ch;
+  }
+}
+
+/* Reduced motion accessibility compliance */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle horizontal scrollbar for mobile data tables */
+.clean-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+.clean-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.clean-scroll::-webkit-scrollbar-thumb {
+  background: rgba(28, 28, 30, 0.16);
+  border-radius: 9999px;
+}
+.clean-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(28, 28, 30, 0.28);
+}
+
+/* Consistent accessible focus ring in brand accent */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #6B1D2F;
+  outline-offset: 2px;
+}

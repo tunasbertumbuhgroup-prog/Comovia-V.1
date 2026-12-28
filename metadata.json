@@ -1,0 +1,6 @@
+{
+  "name": "COMOVIA — Global Trading Ecosystem",
+  "description": "AI-powered multi-commodity global trading, sourcing, and export-import ecosystem by PT. Tunas Bertumbuh Group.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
