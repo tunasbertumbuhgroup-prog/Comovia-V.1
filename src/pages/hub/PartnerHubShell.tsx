@@ -36,6 +36,7 @@ import { getPartnerHubText } from '../../i18n/partnerHubText';
 import { useRouteSeo } from '../../utils/seoMeta';
 import { ComoviaHeaderBrand } from '../../components/BrandMark';
 import { LanguageSelector } from '../../components/LanguageSelector';
+import { ThemeQuickToggle } from '../../components/ThemeQuickToggle';
 import {
   scopeOffersForActor,
   scopeOrdersForOrg,
@@ -241,10 +242,10 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
   const mobilePrimary: HubSectionKey[] = ['overview', 'catalogue', 'offers', 'rfqs'];
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6] text-[#1C1C1E] pb-16 lg:pb-0">
+    <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-16 lg:pb-0 transition-colors">
       {/* Desktop Compact Left Navigation */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E5E2DC] bg-white lg:flex">
-        <div className="flex h-16 items-center border-b border-[#E5E2DC] px-4">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] lg:flex">
+        <div className="flex h-16 items-center border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4">
           <Link to="/partners" aria-label="Back to COMOVIA Partners" className="inline-flex items-center">
             <ComoviaHeaderBrand showSubtitle={false} />
           </Link>
@@ -322,14 +323,14 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
       {/* Mobile "More" Drawer */}
       {mobileMoreOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 bg-white border-r border-[#E5E2DC] flex flex-col">
-            <div className="flex h-14 items-center justify-between border-b border-[#E5E2DC] px-4">
-              <span className="text-xs font-semibold text-[#6B1D2F]">COMOVIA Partner Hub</span>
+          <div className="w-72 bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col text-[var(--text-primary)]">
+            <div className="flex h-14 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4">
+              <span className="text-xs font-semibold text-[var(--accent-primary)]">COMOVIA Partner Hub</span>
               <button
                 type="button"
                 onClick={() => setMobileMoreOpen(false)}
                 aria-label="Close drawer"
-                className="p-1"
+                className="p-1 text-[var(--text-primary)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -399,18 +400,18 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E5E2DC] bg-white px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMoreOpen(true)}
               aria-label="Open menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-[#E5E2DC] lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <p className="truncate text-xs text-[#5A5A60]">
-              <Link to="/partners" className="font-semibold text-[#1C1C1E] hover:underline">
+            <p className="truncate text-xs text-[var(--text-secondary)]">
+              <Link to="/partners" className="font-semibold text-[var(--text-primary)] hover:underline">
                 Partner Hub
               </Link>{' '}
               <span aria-hidden="true">/</span>{' '}
@@ -418,17 +419,18 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <ThemeQuickToggle scope="full" showLabel={false} />
             <LanguageSelector variant="light" align="right" />
             <Link
               to="/internal/suppliers"
-              className="hidden sm:inline-flex items-center gap-1 rounded-sm border border-[#E5E2DC] px-3 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-[#F4F2ED]"
+              className="hidden sm:inline-flex items-center gap-1 rounded-sm border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
             >
               {isId ? 'Konsol Internal' : 'Internal Console'}
             </Link>
             <Link
               to="/"
-              className="inline-flex items-center gap-1 rounded-sm border border-[#E5E2DC] px-3 py-1.5 text-xs font-medium text-[#1C1C1E] hover:bg-[#F4F2ED]"
+              className="inline-flex items-center gap-1 rounded-sm border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{isId ? 'Beranda' : 'Home'}</span>
@@ -536,7 +538,7 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile quick navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E5E2DC] bg-white lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:hidden"
       >
         {allItems
           .filter((i) => mobilePrimary.includes(i.id))
@@ -548,7 +550,7 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
                 type="button"
                 onClick={() => navigate(item.path)}
                 className={`flex flex-col items-center justify-center py-2 text-[10px] font-medium ${
-                  active ? 'text-[#6B1D2F] font-semibold' : 'text-[#5A5A60]'
+                  active ? 'text-[var(--accent-primary)] font-semibold' : 'text-[var(--text-secondary)]'
                 }`}
               >
                 {item.icon}
@@ -559,7 +561,7 @@ export const PartnerHubShell: React.FC<HubShellProps> = (props) => {
         <button
           type="button"
           onClick={() => setMobileMoreOpen(true)}
-          className="flex flex-col items-center justify-center py-2 text-[10px] font-medium text-[#5A5A60]"
+          className="flex flex-col items-center justify-center py-2 text-[10px] font-medium text-[var(--text-secondary)]"
         >
           <Menu className="h-4 w-4" />
           <span className="mt-0.5">{isId ? 'Lainnya' : 'More'}</span>

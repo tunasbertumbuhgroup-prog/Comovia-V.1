@@ -7,6 +7,7 @@ import { useRouteSeo } from '../../utils/seoMeta';
 import type { PartnerCategory } from '../../types/partnerHub';
 import type { PortalAudience } from '../../types/domain';
 import { COMOVIA_ADMIN_EMAIL, COMOVIA_ADMIN_PHONE_DISPLAY } from '../../utils/catalogPricing';
+import { ThemeQuickToggle } from '../../components/ThemeQuickToggle';
 
 interface LandingProps {
   onOpenLogin: (audience?: PortalAudience) => void;
@@ -92,13 +93,21 @@ export const PartnerLandingPage: React.FC<LandingProps> = ({ onOpenLogin }) => {
       ];
 
   return (
-    <div className="bg-[#FAF9F6] text-[#1C1C1E]">
+    <div className="bg-[#FAF9F6] dark:bg-[#15171B] text-[#1C1C1E] dark:text-[#F3F4F6] transition-colors">
       {/* Editorial Hero */}
-      <section className="border-b border-[#E5E2DC] bg-[#F4F2ED]">
-        <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6B1D2F]">
-            {pt.brandTag} · {pt.principleBanner}
-          </p>
+      <section className="border-b border-[#E5E2DC] dark:border-[#363C46] bg-[#F4F2ED] dark:bg-[#181B20]">
+        <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6B1D2F] dark:text-[#D47A91]">
+              {pt.brandTag} · {pt.principleBanner}
+            </p>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-[#5A5A60] dark:text-[#9BA4B0]">
+                {isId ? 'Tema:' : 'Theme:'}
+              </span>
+              <ThemeQuickToggle showLabel={true} />
+            </div>
+          </div>
           <h1 className="mt-4 max-w-4xl font-display text-[clamp(2.25rem,4.4vw,3.75rem)] font-semibold leading-[1.06] tracking-tight text-[#1C1C1E] [text-wrap:balance]">
             {isId
               ? 'Jaringan Kemitraan Terkurasi dari Sumber Terpercaya hingga Pasar Global.'
@@ -330,7 +339,7 @@ export const PartnerHelpAndLegalPage: React.FC<{
                   ? 'Seluruh dokumen legal, bukti rekening bank, dan penawaran harga mitra diklasifikasikan sebagai data privat dan tidak pernah dipublikasikan kepada publik maupun kompetitor.'
                   : 'All legal records, masked bank files, and price offers are classified private and never exposed to competitors or public listings without explicit governance.'}
               </p>
-              <p className="rounded-sm border border-amber-200 bg-amber-50 p-3 text-amber-950">
+              <p className="rounded-sm border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-950/40 p-3 text-amber-950 dark:text-amber-200">
                 {isId
                   ? 'Catatan Tata Kelola: Penerapan UU 27/2022 Pelindungan Data Pribadi, PP 71/2019 (PSE Lingkup Privat), dan standar PSrE TTE ditinjau bersama penasihat hukum sebelum rilis komersial penuh.'
                   : 'Governance Note: Compliance alignment with UU 27/2022 Personal Data Protection, PP 71/2019 PSE, and certified PSrE rules is subject to legal counsel review prior to production launch.'}

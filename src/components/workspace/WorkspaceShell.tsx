@@ -19,7 +19,9 @@ import {
   Mail,
   MapPin,
   Building2,
+  Sliders,
 } from 'lucide-react';
+import { useTheme } from '../../theme/ThemeContext';
 import type {
   AgentDefinition,
   ApprovalRequest,
@@ -45,6 +47,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { getWorkspaceText } from '../../i18n/workspaceText';
 import { LanguageSelector } from '../LanguageSelector';
 import { PWAInstallButton } from '../PWAInstallButton';
+import { ThemeQuickToggle } from '../ThemeQuickToggle';
 import { ComoviaHeaderBrand, TbgEmblemBadge } from '../BrandMark';
 import type { SuiteSubTab } from './GoogleWorkspaceSuiteView';
 
@@ -214,6 +217,7 @@ interface Props {
 
 export const WorkspaceShell: React.FC<Props> = (props) => {
   const { t, activeLanguage } = useLanguage();
+  const { openStudioModal } = useTheme();
   const wt = getWorkspaceText(activeLanguage.baseCode);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [suiteSubTab, setSuiteSubTab] = useState<SuiteSubTab>('docs');
@@ -260,10 +264,10 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F5F6F8] text-[#0E1525]">
+    <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors">
       {/* Desktop Deep Navy Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-[#0B1220] text-[#F8F8F6] lg:flex">
-        <div className="flex h-[72px] items-center border-b border-[#C5A25D]/35 bg-white px-4">
+      <aside className="hidden w-64 shrink-0 flex-col bg-[#0B1220] text-[#F8F8F6] lg:flex comovia-keep-static">
+        <div className="flex h-[72px] items-center border-b border-[#C5A25D]/35 bg-[#FAF9F6] px-4 comovia-logo-plate rounded-none">
           <button
             type="button"
             onClick={props.onBackToSite}
@@ -349,14 +353,14 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
       {/* Mobile Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 bg-[#0B1220] text-[#F8F8F6] flex flex-col">
-            <div className="flex h-[72px] items-center justify-between border-b border-[#C5A25D]/35 bg-white px-4">
+          <div className="w-72 bg-[#0B1220] text-[#F8F8F6] flex flex-col comovia-keep-static">
+            <div className="flex h-[72px] items-center justify-between border-b border-[#C5A25D]/35 bg-[#FAF9F6] px-4 comovia-logo-plate rounded-none">
               <ComoviaHeaderBrand showSubtitle={false} />
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
                 aria-label="Close workspace navigation"
-                className="p-1 text-[#0E1525]"
+                className="p-1 text-[#0E1525] comovia-keep-static"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -417,24 +421,35 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#0E1525]/10 bg-white px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open workspace navigation"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-[#0E1525]/15 text-[#0E1525] lg:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <p className="truncate text-xs font-medium text-[#475569]">
-              <span className="text-[#0B1220] font-semibold">{t.workspace.title}</span>{' '}
+            <p className="truncate text-xs font-medium text-[var(--text-secondary)]">
+              <span className="text-[var(--text-primary)] font-semibold">{t.workspace.title}</span>{' '}
               <span aria-hidden="true">/</span>{' '}
               {navItems.find((n) => n.id === props.activeTab)?.label}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <ThemeQuickToggle scope="full" showLabel={false} />
+            <button
+              type="button"
+              onClick={openStudioModal}
+              data-testid="workspace-open-studio-btn"
+              title="Open COMOVIA Experience Center"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-sm border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] transition-colors whitespace-nowrap"
+            >
+              <Sliders className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <span>Studio</span>
+            </button>
             <PWAInstallButton label={t.workspace.installApp} variant="light" />
             <LanguageSelector variant="light" />
             {props.currentUser && (
@@ -442,7 +457,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
                 type="button"
                 onClick={props.onSignOut}
                 title={`${wt.nav.signOut} (${props.currentUser.email})`}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-sm border border-[#7A1F33]/25 px-3 py-1.5 text-xs font-medium text-[#7A1F33] hover:bg-[#7A1F33]/5 whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-sm border border-[var(--accent-primary)]/35 px-3 py-1.5 text-xs font-medium text-[var(--accent-primary)] hover:bg-[var(--bg-surface-warm)] whitespace-nowrap"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>{wt.nav.signOut}</span>
@@ -451,7 +466,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
             <button
               type="button"
               onClick={props.onBackToSite}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-sm border border-[#0E1525]/15 px-3 py-1.5 text-xs font-medium text-[#0E1525] hover:bg-[#F1F2F4] whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-sm border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)] whitespace-nowrap"
             >
               {wt.nav.backToSite}
             </button>
@@ -461,7 +476,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
           <Suspense
             fallback={
-              <div className="rounded-sm border border-[#0E1525]/10 bg-white p-8 text-xs text-[#475569]">
+              <div className="rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-xs text-[var(--text-secondary)]">
                 Loading workspace module…
               </div>
             }

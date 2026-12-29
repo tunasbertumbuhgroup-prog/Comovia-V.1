@@ -160,8 +160,8 @@ export const LanguageSelector: React.FC<Props> = ({
 
   const buttonClass =
     variant === 'dark' || variant === 'transparent-dark'
-      ? 'border-white/25 bg-white/[0.04] text-[#FAF9F6] hover:border-[#C5A25D]/70 hover:bg-white/[0.08]'
-      : 'border-[#1C1C1E]/18 bg-white/85 text-[#1C1C1E] hover:border-[#6B1D2F]/60 hover:bg-white';
+      ? 'comovia-keep-static border-white/25 bg-white/[0.04] text-[#FAF9F6] hover:border-[#C5A25D]/70 hover:bg-white/[0.08]'
+      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]';
 
   const popoverNode =
     open && typeof document !== 'undefined'
@@ -179,15 +179,15 @@ export const LanguageSelector: React.FC<Props> = ({
               bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
               zIndex: 9999,
             }}
-            className="rounded-sm border border-[#1C1C1E]/15 bg-white text-[#1C1C1E] shadow-2xl"
+            className="comovia-ambient-popup rounded-sm border text-[var(--text-primary)]"
           >
-            <div className="border-b border-[#E5E2DC] p-3">
+            <div className="border-b border-[var(--border-subtle)]/70 p-3">
               <label htmlFor="lang-search-global" className="sr-only">
                 Search language or mother tongue
               </label>
               <div className="relative">
                 <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A5A60]"
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
                   aria-hidden="true"
                 />
                 <input
@@ -197,11 +197,11 @@ export const LanguageSelector: React.FC<Props> = ({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="English, Indonesia, Melayu, Jawa, 中文, العربية..."
-                  className="w-full rounded-sm border border-[#E5E2DC] bg-[#FAF9F6] py-1.5 pl-8 pr-3 text-xs text-[#1C1C1E] placeholder:text-[#5A5A60] focus:border-[#6B1D2F] focus:outline-none"
+                  className="w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1.5 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
               </div>
               {activeLanguage.isRegionalBridge && activeLanguage.bridgeNote && (
-                <p className="mt-2 text-[11px] leading-snug text-[#6B1D2F]">
+                <p className="mt-2 text-[11px] leading-snug text-[var(--accent-primary)]">
                   {activeLanguage.nativeLabel}: {activeLanguage.bridgeNote}
                 </p>
               )}
@@ -213,7 +213,7 @@ export const LanguageSelector: React.FC<Props> = ({
             >
               {filteredAnchors.length > 0 && (
                 <div>
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A5A60]">
+                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
                     Primary Trade Languages
                   </p>
                   {filteredAnchors.map((opt) => {
@@ -226,21 +226,21 @@ export const LanguageSelector: React.FC<Props> = ({
                         onClick={() => handlePick(opt)}
                         className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-xs transition-colors ${
                           isActive
-                            ? 'bg-[#0B1220] text-[#FAF9F6]'
-                            : 'text-[#1C1C1E] hover:bg-[#F4F2ED]'
+                            ? 'bg-[var(--accent-solid)] text-[var(--accent-on-solid)]'
+                            : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]'
                         }`}
                       >
                         <span className="min-w-0 truncate">
                           <span className="font-medium">{opt.nativeLabel}</span>
                           <span
                             className={`ml-1.5 ${
-                              isActive ? 'text-[#DAC088]' : 'text-[#5A5A60]'
+                              isActive ? 'opacity-80' : 'text-[var(--text-secondary)]'
                             }`}
                           >
                             · {opt.label}
                           </span>
                         </span>
-                        {isActive && <Check className="h-3.5 w-3.5 shrink-0 text-[#C5A25D]" />}
+                        {isActive && <Check className="h-3.5 w-3.5 shrink-0" />}
                       </button>
                     );
                   })}
@@ -248,8 +248,8 @@ export const LanguageSelector: React.FC<Props> = ({
               )}
 
               {filteredBridges.length > 0 && (
-                <div className="mt-2 border-t border-[#E5E2DC] pt-2">
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A5A60]">
+                <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
                     Mother Tongues &amp; Regional Dialects
                   </p>
                   {filteredBridges.map((opt) => {
@@ -262,20 +262,20 @@ export const LanguageSelector: React.FC<Props> = ({
                         onClick={() => handlePick(opt)}
                         className={`flex w-full flex-col rounded-sm px-2.5 py-2 text-left text-xs transition-colors ${
                           isActive
-                            ? 'bg-[#6B1D2F]/10 text-[#1C1C1E]'
-                            : 'text-[#1C1C1E] hover:bg-[#F4F2ED]'
+                            ? 'bg-[var(--accent-primary)]/15 text-[var(--text-primary)]'
+                            : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]'
                         }`}
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="truncate font-medium">
                             {opt.nativeLabel}{' '}
-                            <span className="font-normal text-[#5A5A60]">({opt.label})</span>
+                            <span className="font-normal text-[var(--text-secondary)]">({opt.label})</span>
                           </span>
-                          <span className="shrink-0 font-mono text-[10px] uppercase text-[#6B1D2F]">
+                          <span className="shrink-0 font-mono text-[10px] uppercase text-[var(--accent-primary)]">
                             → {opt.baseCode}
                           </span>
                         </div>
-                        <span className="mt-0.5 text-[11px] text-[#5A5A60]">{opt.region}</span>
+                        <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">{opt.region}</span>
                       </button>
                     );
                   })}
@@ -283,7 +283,7 @@ export const LanguageSelector: React.FC<Props> = ({
               )}
 
               {filteredAnchors.length === 0 && filteredBridges.length === 0 && (
-                <p className="px-3 py-6 text-center text-xs text-[#5A5A60]">
+                <p className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
                   No matching language found. Selecting English or Bahasa Indonesia works worldwide.
                 </p>
               )}

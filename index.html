@@ -34,8 +34,54 @@
         "areaServed": ["ID", "Worldwide"]
       }
     </script>
+    <script>
+      (function() {
+        try {
+          var raw = localStorage.getItem('comovia_personalization_v1');
+          if (raw) {
+            var p = JSON.parse(raw);
+            var mode = p.mode || 'light';
+            var resolved = mode;
+            if (mode === 'system') {
+              resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            } else if (mode === 'auto') {
+              var sched = p.autoSchedule || {};
+              var lightStart = typeof sched.lightStartHour === 'number' ? sched.lightStartHour : 6;
+              var darkStart = typeof sched.darkStartHour === 'number' ? sched.darkStartHour : 18;
+              var h = new Date().getHours();
+              if (sched.timezone && sched.timezone !== 'local' && window.Intl) {
+                try {
+                  var fmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: sched.timezone }).format(new Date());
+                  var parsedHour = parseInt(fmt, 10);
+                  if (!isNaN(parsedHour)) h = parsedHour === 24 ? 0 : parsedHour;
+                } catch(e2) {}
+              }
+              resolved = lightStart < darkStart
+                ? (h >= lightStart && h < darkStart ? 'light' : 'dark')
+                : (h >= darkStart && h < lightStart ? 'dark' : 'light');
+            }
+            var root = document.documentElement;
+            var effectivePreset = p.highContrast ? 'high-contrast' : (p.preset || 'comovia-signature');
+            root.setAttribute('data-theme', resolved);
+            root.setAttribute('data-preset', effectivePreset);
+            if (p.textScale) root.setAttribute('data-scale', p.textScale);
+            if (p.density) root.setAttribute('data-density', p.density);
+            if (p.lineHeight) root.setAttribute('data-line-height', p.lineHeight);
+            if (p.readingMode) root.setAttribute('data-reading', p.readingMode);
+            if (p.surfaceMode) root.setAttribute('data-surface', p.surfaceMode);
+            root.setAttribute('data-motion', p.reducedMotion ? 'reduced' : 'standard');
+            root.setAttribute('data-contrast', p.highContrast ? 'high' : 'standard');
+            var ambient = (p.reducedMotion || p.highContrast || effectivePreset === 'high-contrast')
+              ? 0
+              : (typeof p.ambientIntensity === 'number' ? p.ambientIntensity : 60);
+            root.style.setProperty('--ambient-opacity', ((ambient / 100) * 0.14).toFixed(3));
+            if (resolved === 'dark') root.classList.add('dark');
+          }
+        } catch(e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#FAF9F6] text-[#1C1C1E] antialiased selection:bg-[#6B1D2F]/15 selection:text-[#6B1D2F]">
+  <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased selection:bg-[var(--accent-primary)]/20 selection:text-[var(--accent-primary)]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

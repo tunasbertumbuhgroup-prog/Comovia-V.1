@@ -14,6 +14,7 @@ import {
 import { useLanguage } from '../../i18n/LanguageContext';
 import { getPartnerHubText } from '../../i18n/partnerHubText';
 import { useRouteSeo } from '../../utils/seoMeta';
+import { ThemeQuickToggle } from '../../components/ThemeQuickToggle';
 import type {
   OperatingLocation,
   OrganizationLegalType,
@@ -137,7 +138,7 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
       tag === 'M'
         ? 'text-[#6B1D2F] font-semibold'
         : tag === 'C'
-        ? 'text-amber-800 font-semibold'
+        ? 'text-amber-800 dark:text-amber-400 font-semibold'
         : 'text-[#5A5A60]';
     return <span className={`ml-1.5 text-[11px] ${colorClass}`}>· {labels[tag]}</span>;
   };
@@ -299,17 +300,20 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
             </h1>
             <p className="mt-1 text-xs text-[#5A5A60]">{pt.principleBanner}</p>
           </div>
-          <div className="text-right text-xs">
-            <p className="font-mono font-semibold tabular-nums text-[#6B1D2F]">
-              {validation.essentialCompletenessPct}% {isId ? 'Kelengkapan Esensial' : 'Essential Complete'}
-            </p>
-            <p className="text-[11px] text-[#5A5A60]">
-              {lastSavedAt
-                ? `${isId ? 'Draf tersimpan otomatis' : 'Draft autosaved'} · ${new Date(lastSavedAt).toLocaleTimeString()}`
-                : isId
-                ? 'Menyimpan draf lokal otomatis'
-                : 'Local draft autosave enabled'}
-            </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <ThemeQuickToggle showLabel={true} align="right" />
+            <div className="text-right text-xs">
+              <p className="font-mono font-semibold tabular-nums text-[#6B1D2F]">
+                {validation.essentialCompletenessPct}% {isId ? 'Kelengkapan Esensial' : 'Essential Complete'}
+              </p>
+              <p className="text-[11px] text-[#5A5A60]">
+                {lastSavedAt
+                  ? `${isId ? 'Draf tersimpan otomatis' : 'Draft autosaved'} · ${new Date(lastSavedAt).toLocaleTimeString()}`
+                  : isId
+                  ? 'Menyimpan draf lokal otomatis'
+                  : 'Local draft autosave enabled'}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -659,7 +663,7 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
                         <button
                           type="button"
                           onClick={() => removeLocation(loc.id)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700 dark:text-red-400 hover:underline"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>{isId ? 'Hapus' : 'Remove'}</span>
@@ -738,7 +742,7 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
               </div>
 
               {uploadError && (
-                <div className="flex items-start gap-2 rounded-sm border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                <div className="flex items-start gap-2 rounded-sm border border-red-200 dark:border-red-700/50 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-900 dark:text-red-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{uploadError}</span>
                 </div>
@@ -762,7 +766,7 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
                           {isId ? rule.reasonId : rule.reasonEn}
                         </p>
                         {uploaded && (
-                          <p className="text-[11px] font-medium text-emerald-800">
+                          <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-400">
                             ✓ {fileMeta ? `${fileMeta.fileName} (${Math.round(fileMeta.sizeBytes / 1024)} KB)` : isId ? 'Terlampir aman' : 'Attached'}
                           </p>
                         )}
@@ -826,11 +830,11 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
               </div>
 
               {!validation.canSubmit && (
-                <div className="rounded-sm border border-amber-200 bg-amber-50 p-4 space-y-2">
-                  <p className="text-xs font-semibold text-amber-950">
+                <div className="rounded-sm border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2">
+                  <p className="text-xs font-semibold text-amber-950 dark:text-amber-200">
                     {isId ? 'Item Wajib yang Perlu Dilengkapi:' : 'Required Items Blocking Submission:'}
                   </p>
-                  <ul className="space-y-1 text-xs text-amber-900">
+                  <ul className="space-y-1 text-xs text-amber-900 dark:text-amber-300">
                     {validation.blockingIssues.map((issue) => (
                       <li key={`${issue.step}-${issue.field}`} className="flex items-center justify-between gap-2">
                         <span>• {isId ? issue.messageId : issue.messageEn}</span>
@@ -883,7 +887,7 @@ export const PartnerOnboardingWizardPage: React.FC<WizardProps> = ({ onCompleteS
                 </span>
               </label>
 
-              {submitMessage && <p className="text-xs font-medium text-red-700">{submitMessage}</p>}
+              {submitMessage && <p className="text-xs font-medium text-red-700 dark:text-red-400">{submitMessage}</p>}
             </div>
           )}
 

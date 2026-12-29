@@ -14,6 +14,7 @@ import {
 import { ComoviaFullLogo, TbgFullLogo } from './BrandMark';
 import { LanguageSelector } from './LanguageSelector';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ThemeQuickToggle } from './ThemeQuickToggle';
 
 interface SiteFooterProps {
   onOpenPortal: () => void;
@@ -185,6 +186,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             </ul>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
+              <ThemeQuickToggle showLabel={true} align="left" />
               <LanguageSelector variant="light" align="left" />
               <PWAInstallButton label={t.workspace.installApp} variant="light" />
             </div>

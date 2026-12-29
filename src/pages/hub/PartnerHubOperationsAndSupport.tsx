@@ -5,9 +5,13 @@ import {
   LifeBuoy,
   MessageSquare,
   ShieldAlert,
+  Sliders,
   TrendingUp,
   Truck,
 } from 'lucide-react';
+import { useTheme } from '../../theme/ThemeContext';
+import { THEME_PRESETS } from '../../theme/types';
+import { ThemeQuickToggle } from '../../components/ThemeQuickToggle';
 import type {
   HubConversation,
   HubIdeaSubmission,
@@ -74,6 +78,8 @@ export const PartnerHubOperationsAndSupportView: React.FC<OperationsProps> = ({
   onCreateSupportRequest,
 }) => {
   const isId = pt.isId;
+  const { mode: themeMode, resolvedTheme, preset, openStudioModal } = useTheme();
+  const activePresetMeta = THEME_PRESETS.find((p) => p.key === preset);
 
   const [quotePrice, setQuotePrice] = useState('');
   const [quoteCurrency, setQuoteCurrency] = useState<'IDR' | 'USD' | 'EUR' | 'SGD'>('IDR');
@@ -334,7 +340,7 @@ export const PartnerHubOperationsAndSupportView: React.FC<OperationsProps> = ({
                     </p>
                     <p className="text-[#5A5A60]">{q.issueType} — {q.description}</p>
                   </div>
-                  <span className="font-mono text-[11px] uppercase font-semibold text-amber-800">{q.status}</span>
+                  <span className="font-mono text-[11px] uppercase font-semibold text-amber-800 dark:text-amber-400">{q.status}</span>
                 </div>
 
                 {canRespondQuality && (
@@ -598,7 +604,7 @@ export const PartnerHubOperationsAndSupportView: React.FC<OperationsProps> = ({
                 placeholder={isId ? 'Jelaskan kebutuhan singkat. Anggaran/proposal rinci hanya diminta bila lolos tahap skrining.' : 'Short description of need. Detailed budgets only requested at evaluation stage.'}
                 className="w-full rounded-sm border border-[#E5E2DC] bg-white p-2.5"
               />
-              <label className="flex items-start gap-2 rounded-sm border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-950">
+              <label className="flex items-start gap-2 rounded-sm border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-[11px] text-amber-950 dark:text-amber-200">
                 <input type="checkbox" checked={needAck} onChange={(e) => setNeedAck(e.target.checked)} className="mt-0.5" />
                 <span>
                   {isId
@@ -659,45 +665,81 @@ export const PartnerHubOperationsAndSupportView: React.FC<OperationsProps> = ({
 
   // SETTINGS (/hub/settings)
   return (
-    <div className="rounded-sm border border-[#E5E2DC] bg-white p-6 space-y-5 text-xs">
-      <h2 className="font-display text-2xl font-semibold border-b border-[#E5E2DC] pb-3">
-        {isId ? 'Preferensi Notifikasi, Bahasa & Hak Subjek Data (PDP)' : 'Notification Preferences & Data Privacy Controls'}
-      </h2>
-
-      <div className="space-y-2">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={notifEmail} onChange={(e) => setNotifEmail(e.target.checked)} />
-          <span>{isId ? 'Kirim pemberitahuan rutin RFQ & status dokumen ke email' : 'Send routine RFQ and document updates via email'}</span>
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={notifDigest} onChange={(e) => setNotifDigest(e.target.checked)} />
-          <span>{isId ? 'Gabungkan pengumuman prioritas rendah menjadi ringkasan berkala (Digest)' : 'Receive digest summary for low-priority announcements'}</span>
-        </label>
+    <div className="space-y-6 text-xs">
+      {/* Appearance & Experience Studio */}
+      <div className="rounded-sm border border-[#E5E2DC] bg-white p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] pb-3">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-[#1C1C1E]">
+              {isId ? 'Tampilan, Tema & Studio Pengalaman' : 'Appearance, Theme & Experience Studio'}
+            </h2>
+            <p className="mt-1 text-[11px] text-[#5A5A60]">
+              {isId
+                ? `Tema aktif: ${resolvedTheme === 'dark' ? 'Gelap' : 'Terang'} (${themeMode.toUpperCase()}) · Preset: ${activePresetMeta?.labelId || preset}`
+                : `Active theme: ${resolvedTheme} (${themeMode.toUpperCase()}) · Preset: ${activePresetMeta?.labelEn || preset}`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <ThemeQuickToggle scope="full" showLabel={true} align="right" />
+            <button
+              type="button"
+              onClick={openStudioModal}
+              data-testid="hub-open-studio-btn"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#6B1D2F] px-3.5 py-2 text-xs font-semibold text-[#FAF9F6] hover:bg-[#521422] transition-colors"
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              <span>{isId ? 'Buka Experience Studio' : 'Open Experience Studio'}</span>
+            </button>
+          </div>
+        </div>
         <p className="text-[11px] text-[#5A5A60]">
           {isId
-            ? 'Peringatan keamanan kritis, tanda tangan perjanjian, dan pemulihan akun tetap aktif wajib sesuai kebijakan keamanan.'
-            : 'Critical security, agreement signing, and account recovery alerts cannot be suppressed.'}
+            ? 'Sesuaikan mode Terang/Gelap/Sistem/Jadwal Otomatis, 6 preset visual korporat, skala teks, kepadatan, dan aksesibilitas tanpa memengaruhi otorisasi akun maupun harga privat.'
+            : 'Customize Light/Dark/System/Auto Schedule, 6 curated visual presets, typography scale, density, and accessibility controls without affecting organization permissions.'}
         </p>
       </div>
 
-      <div className="border-t border-[#E5E2DC] pt-4 space-y-2">
-        <p className="font-semibold text-[#1C1C1E]">
-          {isId ? 'Permintaan Hak Subjek Data Pribadi (UU 27/2022 PDP)' : 'Personal Data Rights Request'}
-        </p>
-        <button
-          type="button"
-          onClick={() =>
-            setPdpRequestSent(
-              isId
-                ? 'Permintaan salinan/koreksi data dicatat untuk peninjauan Petugas Perlindungan Data.'
-                : 'Data access/correction request logged for privacy officer review.'
-            )
-          }
-          className="rounded-sm border border-[#6B1D2F] px-3.5 py-2 font-semibold text-[#6B1D2F] hover:bg-[#6B1D2F]/5"
-        >
-          {isId ? 'Ajukan Permintaan Akses / Koreksi Data' : 'Request Data Access / Correction'}
-        </button>
-        {pdpRequestSent && <p className="text-emerald-800 font-medium">{pdpRequestSent}</p>}
+      {/* Notification Preferences & PDP Rights */}
+      <div className="rounded-sm border border-[#E5E2DC] bg-white p-6 space-y-5">
+        <h3 className="font-display text-2xl font-semibold border-b border-[#E5E2DC] pb-3">
+          {isId ? 'Preferensi Notifikasi, Bahasa & Hak Subjek Data (PDP)' : 'Notification Preferences & Data Privacy Controls'}
+        </h3>
+
+        <div className="space-y-2">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={notifEmail} onChange={(e) => setNotifEmail(e.target.checked)} />
+            <span>{isId ? 'Kirim pemberitahuan rutin RFQ & status dokumen ke email' : 'Send routine RFQ and document updates via email'}</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={notifDigest} onChange={(e) => setNotifDigest(e.target.checked)} />
+            <span>{isId ? 'Gabungkan pengumuman prioritas rendah menjadi ringkasan berkala (Digest)' : 'Receive digest summary for low-priority announcements'}</span>
+          </label>
+          <p className="text-[11px] text-[#5A5A60]">
+            {isId
+              ? 'Peringatan keamanan kritis, tanda tangan perjanjian, dan pemulihan akun tetap aktif wajib sesuai kebijakan keamanan.'
+              : 'Critical security, agreement signing, and account recovery alerts cannot be suppressed.'}
+          </p>
+        </div>
+
+        <div className="border-t border-[#E5E2DC] pt-4 space-y-2">
+          <p className="font-semibold text-[#1C1C1E]">
+            {isId ? 'Permintaan Hak Subjek Data Pribadi (UU 27/2022 PDP)' : 'Personal Data Rights Request'}
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              setPdpRequestSent(
+                isId
+                  ? 'Permintaan salinan/koreksi data dicatat untuk peninjauan Petugas Perlindungan Data.'
+                  : 'Data access/correction request logged for privacy officer review.'
+              )
+            }
+            className="rounded-sm border border-[#6B1D2F] px-3.5 py-2 font-semibold text-[#6B1D2F] hover:bg-[#6B1D2F]/5"
+          >
+            {isId ? 'Ajukan Permintaan Akses / Koreksi Data' : 'Request Data Access / Correction'}
+          </button>
+          {pdpRequestSent && <p className="text-emerald-800 dark:text-emerald-400 font-medium">{pdpRequestSent}</p>}
+        </div>
       </div>
     </div>
   );

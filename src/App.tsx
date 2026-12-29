@@ -43,6 +43,8 @@ import {
   idbSet,
 } from './services/offlineDb';
 import { LanguageProvider } from './i18n/LanguageContext';
+import { ThemeProvider, useTheme } from './theme/ThemeContext';
+import { ExperienceCenterModal } from './components/workspace/ExperienceCenterModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { SiteHeader } from './components/SiteHeader';
 import { SiteFooter } from './components/SiteFooter';
@@ -1178,10 +1180,10 @@ function ComoviaAppRouter() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-[#1C1C1E] px-4">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4">
         <div className="flex flex-col items-center text-center">
           <ComoviaFullLogo className="h-28 sm:h-36 w-auto" />
-          <p className="mt-4 text-xs font-medium tracking-[0.12em] uppercase text-[#5A5A60]">
+          <p className="mt-4 text-xs font-medium tracking-[0.12em] uppercase text-[var(--text-secondary)]">
             Preparing COMOVIA®…
           </p>
         </div>
@@ -2170,8 +2172,8 @@ function ComoviaAppRouter() {
   const routeContent = (
     <Suspense
       fallback={
-        <div className="flex min-h-[60vh] items-center justify-center bg-[#FAF9F6] px-4">
-          <p className="text-xs font-medium tracking-[0.1em] uppercase text-[#5A5A60]">
+        <div className="flex min-h-[60vh] items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4">
+          <p className="text-xs font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
             Loading…
           </p>
         </div>
@@ -2355,14 +2357,14 @@ function ComoviaAppRouter() {
     <>
       <ScrollToTopOnRouteChange />
       {mapsQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center">
+        <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-700/50 text-amber-900 dark:text-amber-200 px-4 py-2.5 text-xs md:text-sm text-center">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="underline font-semibold text-amber-950 dark:text-amber-100 hover:text-amber-800"
             >
               maps developer site
             </a>{' '}
@@ -2435,18 +2437,27 @@ function ComoviaAppRouter() {
           }}
         />
       )}
+
+      <ExperienceCenterModal />
     </>
   );
 }
 
+const ThemeAwareMotion: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { reducedMotion } = useTheme();
+  return <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>{children}</MotionConfig>;
+};
+
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <LanguageProvider>
-        <BrowserRouter>
-          <ComoviaAppRouter />
-        </BrowserRouter>
-      </LanguageProvider>
-    </MotionConfig>
+    <ThemeProvider>
+      <ThemeAwareMotion>
+        <LanguageProvider>
+          <BrowserRouter>
+            <ComoviaAppRouter />
+          </BrowserRouter>
+        </LanguageProvider>
+      </ThemeAwareMotion>
+    </ThemeProvider>
   );
 }

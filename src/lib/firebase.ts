@@ -27,7 +27,13 @@ const targetDatabaseId = configWithDb.firestoreDatabaseId || PROVISIONED_DB_ID;
 
 function createFirestoreInstance(): Firestore {
   try {
-    return initializeFirestore(app, {}, targetDatabaseId);
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+      },
+      targetDatabaseId
+    );
   } catch {
     return getFirestore(app, targetDatabaseId);
   }
@@ -106,9 +112,9 @@ export function handleFirestoreError(
 // - Retries only transient/network failures up to 3 attempts; never retries permission-denied or auth errors.
 const connectionChecker = createConnectionChecker({
   probe: () => getDocFromServer(doc(db, 'test', 'connection')),
-  timeoutMs: 8500,
-  maxAttempts: 3,
-  baseBackoffMs: 700,
+  timeoutMs: 12000,
+  maxAttempts: 2,
+  baseBackoffMs: 800,
 });
 
 export function getConnectionHealth(): ConnectionHealthState {
