@@ -88,6 +88,11 @@ const PortalLoginModal = React.lazy(() =>
 const OrderModal = React.lazy(() =>
   import('./components/OrderModal').then((m) => ({ default: m.OrderModal }))
 );
+const DualPathCartDrawer = React.lazy(() =>
+  import('./components/catalog/DualPathCartDrawer').then((m) => ({
+    default: m.DualPathCartDrawer,
+  }))
+);
 const PartnerLandingPage = React.lazy(() =>
   import('./pages/partners/PartnerLandingPage').then((m) => ({ default: m.PartnerLandingPage }))
 );
@@ -141,6 +146,39 @@ import {
   type SavedAppsScriptConfig,
 } from './services/appsScriptIntegration';
 
+import {
+  DEMO_AUTHORIZED_CONTRACT_GROUP,
+  DEMO_CUSTOMER_ACCOUNT_ID,
+  FLEXIBLE_CATALOG_PRODUCTS,
+  FLEXIBLE_PRICING_RULES,
+  SEED_CUSTOMER_QUOTATIONS,
+  SEED_CUSTOMER_RFQS,
+} from './data/flexibleCatalogFixtures';
+import type {
+  CartLineItem,
+  CustomerAccountContext,
+  CustomerQuotationRecord,
+  CustomerRfqRecord,
+  DirectOrderRecord,
+  DualPathCartState,
+  MarketCode,
+  PublicCatalogProduct,
+  TransactionPath,
+} from './types/pricingCommerce';
+import {
+  buildCartLine,
+  confirmCartPriceChanges,
+  createEmptyDualPathCart,
+  removeCartLine,
+  updateCartLineQuantity,
+  upsertCartLine,
+} from './utils/dualPathCart';
+import {
+  executeCustomerQuotationAction,
+  type CustomerQuotationActionType,
+} from './utils/quotationLifecycle';
+import { toPublicCustomerProduct } from './utils/flexiblePricingEngine';
+
 interface EcosystemSnapshot {
   catalogItems: PublishedCatalogItem[];
   contacts: ContactRecord[];
@@ -148,8 +186,18 @@ interface EcosystemSnapshot {
   connectedApps: ConnectedApp[];
 }
 
+interface CommerceSnapshot {
+  activeMarket: MarketCode;
+  demoContractEnabled: boolean;
+  dualPathCart: DualPathCartState;
+  customerRfqs: CustomerRfqRecord[];
+  customerQuotations: CustomerQuotationRecord[];
+  directOrders: DirectOrderRecord[];
+}
+
 const ECOSYSTEM_KV_KEY = 'ecosystem_v1';
 const PORTAL_USER_KV_KEY = 'portal_user_v1';
+const COMMERCE_KV_KEY = 'commerce_v1';
 
 function isValidExternalUrl(url: string): boolean {
   const trimmed = url.trim();
@@ -223,6 +271,18 @@ function ComoviaAppRouter() {
   const [contacts, setContacts] = useState<ContactRecord[]>(SEED_CONTACTS);
   const [orders, setOrders] = useState<OrderRecord[]>(SEED_ORDERS);
   const [connectedApps, setConnectedApps] = useState<ConnectedApp[]>(SEED_CONNECTED_APPS);
+  const [activeMarket, setActiveMarket] = useState<MarketCode>('ID_DOMESTIC');
+  const [demoContractEnabled, setDemoContractEnabled] = useState(false);
+  const [dualPathCart, setDualPathCart] = useState<DualPathCartState>(() =>
+    createEmptyDualPathCart('guest-session')
+  );
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [checkoutDirectLines, setCheckoutDirectLines] = useState<CartLineItem[] | null>(null);
+  const [customerRfqs, setCustomerRfqs] = useState<CustomerRfqRecord[]>(SEED_CUSTOMER_RFQS);
+  const [customerQuotations, setCustomerQuotations] = useState<CustomerQuotationRecord[]>(
+    SEED_CUSTOMER_QUOTATIONS
+  );
+  const [directOrders, setDirectOrders] = useState<DirectOrderRecord[]>([]);
   const [hubState, setHubState] = useState<PartnerHubStateSnapshot>(PARTNER_HUB_TEST_FIXTURES);
   const [hubReady, setHubReady] = useState(false);
   const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
@@ -307,7 +367,8 @@ function ComoviaAppRouter() {
       getOfflineRfqOutbox(),
       idbGet<EcosystemSnapshot>(ECOSYSTEM_KV_KEY),
       idbGet<PortalUser>(PORTAL_USER_KV_KEY),
-    ]).then(([snap, outbox, eco, savedUser]) => {
+      idbGet<CommerceSnapshot>(COMMERCE_KV_KEY),
+    ]).then(([snap, outbox, eco, savedUser, commerce]) => {
       if (!active) return;
       setRfqs(snap.rfqs);
       setSuppliers(snap.suppliers);
@@ -363,6 +424,33 @@ function ComoviaAppRouter() {
           setCurrentUser(savedUser);
         }
       }
+      if (commerce) {
+        if (commerce.activeMarket === 'ID_DOMESTIC' || commerce.activeMarket === 'GLOBAL_EXPORT') {
+          setActiveMarket(commerce.activeMarket);
+        }
+        if (typeof commerce.demoContractEnabled === 'boolean') {
+          setDemoContractEnabled(commerce.demoContractEnabled);
+        }
+        if (
+          commerce.dualPathCart &&
+          Array.isArray(commerce.dualPathCart.directLines) &&
+          Array.isArray(commerce.dualPathCart.rfqLines)
+        ) {
+          setDualPathCart(commerce.dualPathCart);
+        }
+        if (Array.isArray(commerce.customerRfqs) && commerce.customerRfqs.length > 0) {
+          setCustomerRfqs(commerce.customerRfqs);
+        }
+        if (
+          Array.isArray(commerce.customerQuotations) &&
+          commerce.customerQuotations.length > 0
+        ) {
+          setCustomerQuotations(commerce.customerQuotations);
+        }
+        if (Array.isArray(commerce.directOrders)) {
+          setDirectOrders(commerce.directOrders);
+        }
+      }
       setPendingOutboxCount(outbox.length);
       setReady(true);
     });
@@ -397,6 +485,26 @@ function ComoviaAppRouter() {
     if (!ready) return;
     void idbSet<PortalUser | null>(PORTAL_USER_KV_KEY, currentUser);
   }, [ready, currentUser]);
+
+  useEffect(() => {
+    if (!ready) return;
+    void idbSet<CommerceSnapshot>(COMMERCE_KV_KEY, {
+      activeMarket,
+      demoContractEnabled,
+      dualPathCart,
+      customerRfqs,
+      customerQuotations,
+      directOrders,
+    });
+  }, [
+    ready,
+    activeMarket,
+    demoContractEnabled,
+    dualPathCart,
+    customerRfqs,
+    customerQuotations,
+    directOrders,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -1163,13 +1271,217 @@ function ComoviaAppRouter() {
     appendAudit('APP_INTEGRATION_ADDED', id, 'AI_GOVERNANCE', `Added connected app: ${payload.name}.`);
   };
 
+  const publicFlexibleProducts = useMemo(
+    () => FLEXIBLE_CATALOG_PRODUCTS.map((p) => toPublicCustomerProduct(p)),
+    []
+  );
+
+  const isContractDemoActive =
+    demoContractEnabled || currentUser?.id === DEMO_CUSTOMER_ACCOUNT_ID;
+
+  const customerContext: CustomerAccountContext = useMemo(
+    () =>
+      isContractDemoActive
+        ? {
+            isAuthenticated: true,
+            customerId: DEMO_CUSTOMER_ACCOUNT_ID,
+            accountId: DEMO_CUSTOMER_ACCOUNT_ID,
+            segment: 'contract_b2b',
+            approvedAccountIds: [DEMO_AUTHORIZED_CONTRACT_GROUP],
+          }
+        : currentUser
+        ? {
+            isAuthenticated: true,
+            customerId: currentUser.id,
+            accountId: currentUser.id,
+            companyName: currentUser.companyName,
+            contactName: currentUser.name,
+            email: currentUser.email,
+            phone: currentUser.phone,
+            segment: currentUser.audience === 'customer' ? 'b2b' : 'guest',
+            approvedAccountIds: [],
+          }
+        : {
+            isAuthenticated: false,
+            customerId: null,
+            accountId: null,
+            segment: 'guest',
+            approvedAccountIds: [],
+          },
+    [isContractDemoActive, currentUser]
+  );
+
+  const handleAddToCart = useCallback(
+    (params: {
+      product: PublicCatalogProduct;
+      variantId: string;
+      market: MarketCode;
+      quantity: number;
+      requestedPath: TransactionPath;
+      isExceptionRequest?: boolean;
+      notes?: string;
+    }): { ok: boolean; error?: string } => {
+      const built = buildCartLine({
+        product: params.product,
+        variantId: params.variantId,
+        market: params.market,
+        quantity: params.quantity,
+        requestedPath: params.requestedPath,
+        rules: FLEXIBLE_PRICING_RULES,
+        customer: customerContext,
+        isExceptionRequest: params.isExceptionRequest,
+        notes: params.notes,
+      });
+      if (!built.line) {
+        return { ok: false, error: built.error || 'Tidak dapat menambahkan item ke keranjang.' };
+      }
+      setDualPathCart((prev) => upsertCartLine(prev, built.line!));
+      setCartDrawerOpen(true);
+      return { ok: true };
+    },
+    [customerContext]
+  );
+
+  const handleUpdateCartQty = useCallback(
+    (lineId: string, nextQuantity: number) => {
+      setDualPathCart((prev) =>
+        updateCartLineQuantity({
+          cart: prev,
+          lineId,
+          quantity: nextQuantity,
+          products: publicFlexibleProducts,
+          rules: FLEXIBLE_PRICING_RULES,
+          customer: customerContext,
+        })
+      );
+    },
+    [publicFlexibleProducts, customerContext]
+  );
+
+  const handleRemoveCartLine = useCallback((lineId: string) => {
+    setDualPathCart((prev) => removeCartLine(prev, lineId));
+  }, []);
+
+  const handleMoveToRfqException = useCallback(
+    (line: CartLineItem) => {
+      const prod = publicFlexibleProducts.find((p) => p.productId === line.productId);
+      if (!prod) return;
+      const rebuilt = buildCartLine({
+        product: prod,
+        variantId: line.variantId,
+        market: line.market,
+        quantity: line.quantity,
+        requestedPath: 'rfq',
+        rules: FLEXIBLE_PRICING_RULES,
+        customer: customerContext,
+        isExceptionRequest: true,
+        exceptionReason: 'Below MOQ exception review requested from Dual-Path Cart.',
+        notes: line.notes,
+      });
+      if (rebuilt.line) {
+        setDualPathCart((prev) => upsertCartLine(removeCartLine(prev, line.lineId), rebuilt.line!));
+      }
+    },
+    [publicFlexibleProducts, customerContext]
+  );
+
+  const handleConfirmPriceChanges = useCallback(() => {
+    setDualPathCart((prev) => confirmCartPriceChanges(prev));
+  }, []);
+
+  const handleProceedToDirectCheckout = useCallback(() => {
+    if (dualPathCart.directLines.length === 0) return;
+    setCheckoutDirectLines([...dualPathCart.directLines]);
+    setCartDrawerOpen(false);
+  }, [dualPathCart.directLines]);
+
+  const handleProceedToMultiLineRfq = useCallback(() => {
+    setCartDrawerOpen(false);
+    navigate('/contact?mode=rfq-cart');
+  }, [navigate]);
+
+  const handleSaveCustomerRfq = useCallback((rfq: CustomerRfqRecord) => {
+    setCustomerRfqs((prev) => [rfq, ...prev]);
+  }, []);
+
+  const handleClearSubmittedCartRfqLines = useCallback(() => {
+    setDualPathCart((prev) => ({
+      ...prev,
+      rfqLines: [],
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const handleSaveDirectOrder = useCallback((order: DirectOrderRecord) => {
+    setDirectOrders((prev) => [order, ...prev]);
+  }, []);
+
+  const handleClearDirectCartLines = useCallback(() => {
+    setDualPathCart((prev) => ({
+      ...prev,
+      directLines: [],
+      updatedAt: new Date().toISOString(),
+    }));
+    setCheckoutDirectLines(null);
+  }, []);
+
+  const handleQuotationAction = useCallback(
+    (
+      quotationId: string,
+      revisionId: string,
+      action: CustomerQuotationActionType,
+      note?: string
+    ) => {
+      if (!currentUser) return;
+      setCustomerQuotations((prev) =>
+        prev.map((q) => {
+          if (q.quotationId !== quotationId) return q;
+          const res = executeCustomerQuotationAction({
+            quotation: q,
+            requesterAccountId: currentUser.id,
+            revisionId,
+            action,
+            note,
+          });
+          return res.ok ? res.updatedQuotation : q;
+        })
+      );
+    },
+    [currentUser]
+  );
+
+  const handleRequestFreshQuotation = useCallback(
+    (expiredQuoId: string) => {
+      navigate(`/contact?reQuote=${encodeURIComponent(expiredQuoId)}`);
+    },
+    [navigate]
+  );
+
+  const handleSignInDemoContractAccount = useCallback(() => {
+    setDemoContractEnabled(true);
+    setCurrentUser({
+      id: DEMO_CUSTOMER_ACCOUNT_ID,
+      audience: 'customer',
+      name: 'Budi Santoso (DEMO Contract Buyer)',
+      email: 'procurement@demo-contract.comovia.example',
+      phone: '+62 811 0000 1234',
+      companyName: 'PT. Demo Mitra Kontrak Nusantara (DEMO)',
+      signedInAt: new Date().toISOString(),
+      authMode: 'local_demo_session',
+      providerLabel: 'Demo Contract Session',
+    });
+    navigate('/portal');
+  }, [navigate]);
+
+  const totalCartItems = dualPathCart.directLines.length + dualPathCart.rfqLines.length;
+
   const openPortalOrLogin = () => {
     if (currentUser?.audience === 'internal') {
       navigate('/workspace');
     } else if (currentUser) {
       navigate('/portal');
     } else {
-      handleOpenLogin('customer');
+      navigate('/portal');
     }
   };
 
@@ -2204,6 +2516,12 @@ function ComoviaAppRouter() {
             <CommoditiesPage
               commodities={SEED_COMMODITIES}
               catalogItems={catalogItems}
+              market={activeMarket}
+              onMarketChange={setActiveMarket}
+              customerContext={customerContext}
+              onToggleDemoContractAccount={() => setDemoContractEnabled((prev) => !prev)}
+              pricingRules={FLEXIBLE_PRICING_RULES}
+              onAddToCart={handleAddToCart}
               onOpenOrderModal={(target) => setOrderTarget(target)}
               onOpenCostingForCommodity={(commodityId) => {
                 setCostingSeed({ commodityId });
@@ -2218,6 +2536,12 @@ function ComoviaAppRouter() {
             <CommoditiesPage
               commodities={SEED_COMMODITIES}
               catalogItems={catalogItems}
+              market={activeMarket}
+              onMarketChange={setActiveMarket}
+              customerContext={customerContext}
+              onToggleDemoContractAccount={() => setDemoContractEnabled((prev) => !prev)}
+              pricingRules={FLEXIBLE_PRICING_RULES}
+              onAddToCart={handleAddToCart}
               onOpenOrderModal={(target) => setOrderTarget(target)}
               onOpenCostingForCommodity={(commodityId) => {
                 setCostingSeed({ commodityId });
@@ -2237,6 +2561,11 @@ function ComoviaAppRouter() {
             <ContactRfqPage
               commodities={SEED_COMMODITIES}
               currentUser={currentUser}
+              rfqCartLines={dualPathCart.rfqLines}
+              market={activeMarket}
+              existingCustomerRfqs={customerRfqs}
+              onSaveCustomerRfq={handleSaveCustomerRfq}
+              onClearSubmittedCartRfqLines={handleClearSubmittedCartRfqLines}
               onOpenLogin={handleOpenLogin}
               onOpenPortal={openPortalOrLogin}
               onOpenWorkspace={() => openWorkspace('rfqs')}
@@ -2256,12 +2585,55 @@ function ComoviaAppRouter() {
                 orders={orders}
                 rfqs={rfqs}
                 supplierItems={catalogItems}
+                customerRfqs={customerRfqs}
+                customerQuotations={customerQuotations}
+                directOrders={directOrders}
+                cartCount={totalCartItems}
                 onBackToSite={() => navigate('/')}
                 onSignOut={handleSignOut}
                 onOpenInternalWorkspace={() => handleOpenLogin('internal')}
+                onQuotationAction={handleQuotationAction}
+                onRequestFreshQuotation={handleRequestFreshQuotation}
+                onOpenCartDrawer={() => setCartDrawerOpen(true)}
               />
             ) : (
-              <Navigate to="/contact" replace />
+              <section className="mx-auto flex min-h-[72vh] max-w-xl flex-col items-center justify-center px-4 py-24 text-center">
+                <div className="w-full rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-left space-y-5">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-primary)]">
+                      Customer & Partner Portal
+                    </p>
+                    <h1 className="mt-2 font-display text-3xl font-semibold text-[var(--text-primary)]">
+                      Masuk ke Portal Pelanggan COMOVIA®
+                    </h1>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      Pantau RFQ multi-baris, tinjau revisi quotation resmi, akses harga kontrak
+                      khusus akun, serta kelola pesanan langsung dengan isolasi kepemilikan akun.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenLogin('customer')}
+                      className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-sm bg-[#7A1F33] px-4 py-2 text-xs font-semibold text-[#F8F8F6] hover:bg-[#932A41]"
+                    >
+                      Masuk / Daftar Akun
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="portal-demo-contract-signin"
+                      onClick={handleSignInDemoContractAccount}
+                      className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                    >
+                      Masuk sebagai Akun Kontrak Demo
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Catatan: sesi demo lokal hanya menggunakan fixture DEMO berisolasi dan tidak
+                    memberikan akses ke workspace internal maupun data akun pelanggan lain.
+                  </p>
+                </div>
+              </section>
             )
           }
         />
@@ -2376,6 +2748,8 @@ function ComoviaAppRouter() {
       {!isStandaloneShell && (
         <SiteHeader
           currentUser={currentUser}
+          cartItemCount={totalCartItems}
+          onOpenCart={() => setCartDrawerOpen(true)}
           onOpenLogin={() => handleOpenLogin('customer')}
           onOpenPortal={openPortalOrLogin}
           onOpenWorkspace={() => openWorkspace('overview')}
@@ -2402,10 +2776,13 @@ function ComoviaAppRouter() {
         </Suspense>
       )}
 
-      {orderTarget && (
+      {(orderTarget || (checkoutDirectLines && checkoutDirectLines.length > 0)) && (
         <Suspense fallback={null}>
           <OrderModal
             target={orderTarget}
+            directLines={checkoutDirectLines}
+            market={activeMarket}
+            customerAccountId={currentUser?.id || 'guest-direct'}
             defaultBuyer={
               currentUser
                 ? {
@@ -2416,8 +2793,31 @@ function ComoviaAppRouter() {
                   }
                 : undefined
             }
-            onClose={() => setOrderTarget(null)}
+            onClose={() => {
+              setOrderTarget(null);
+              setCheckoutDirectLines(null);
+            }}
             onSubmitOrder={handleSubmitOrder}
+            onSaveDirectOrder={handleSaveDirectOrder}
+            onClearDirectCartLines={handleClearDirectCartLines}
+          />
+        </Suspense>
+      )}
+
+      {cartDrawerOpen && (
+        <Suspense fallback={null}>
+          <DualPathCartDrawer
+            open={cartDrawerOpen}
+            onClose={() => setCartDrawerOpen(false)}
+            cart={dualPathCart}
+            products={publicFlexibleProducts}
+            market={activeMarket}
+            onUpdateQuantity={handleUpdateCartQty}
+            onRemoveLine={handleRemoveCartLine}
+            onMoveToRfqException={handleMoveToRfqException}
+            onConfirmPriceChanges={handleConfirmPriceChanges}
+            onProceedToDirectCheckout={handleProceedToDirectCheckout}
+            onProceedToMultiLineRfq={handleProceedToMultiLineRfq}
           />
         </Suspense>
       )}

@@ -30,7 +30,7 @@ export const FloatingAccountWidget: React.FC<Props> = ({
   return (
     <aside
       aria-label={isId ? 'Widget akun & keluar' : 'Account & sign-out widget'}
-      className="fixed bottom-4 right-4 z-40 max-w-[calc(100vw-2rem)]"
+      className="fixed bottom-16 right-3 z-40 max-w-[calc(100vw-1.5rem)] sm:bottom-20 sm:right-6"
     >
       {expanded && (
         <div className="mb-2 w-64 rounded-sm border border-[#0E1525]/15 bg-white p-3.5 text-xs shadow-xl space-y-3">

@@ -19,7 +19,42 @@ import {
   validatePartnerUploadSignature,
 } from './src/utils/partnerHub/aiSanitizer';
 import { authorizePartnerAction } from './src/utils/partnerHub/stateMachines';
-import type { ProductCategorySchemaKey } from './src/types/partnerHub';
+import type { InternalConsoleRole, ProductCategorySchemaKey } from './src/types/partnerHub';
+import type {
+  CanonicalInternalRole,
+  InternalMembershipStatus,
+  PermissionVerb,
+  WorkspaceModuleKey,
+} from './src/types/governanceV4';
+import {
+  evaluateInternalAccess,
+  V4_CONNECTOR_REGISTRY,
+} from './src/utils/governanceRbac';
+import {
+  FLEXIBLE_CATALOG_PRODUCTS,
+  FLEXIBLE_PRICING_RULES,
+  SEED_CUSTOMER_QUOTATIONS,
+  SEED_CUSTOMER_RFQS,
+} from './src/data/flexibleCatalogFixtures';
+import {
+  resolvePricingDisplay,
+  toPublicCustomerProduct,
+} from './src/utils/flexiblePricingEngine';
+import { reconcileCartWithCatalog } from './src/utils/dualPathCart';
+import {
+  createDirectOrderFromCheckout,
+  executeCustomerQuotationAction,
+  submitMultiLineRfq,
+  type CustomerQuotationActionType,
+} from './src/utils/quotationLifecycle';
+import type {
+  CustomerAccountContext,
+  CustomerQuotationRecord,
+  CustomerRfqRecord,
+  DirectOrderRecord,
+  DualPathCartState,
+  MarketCode,
+} from './src/types/pricingCommerce';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,8 +85,105 @@ if (firebaseProjectId) {
   adminApp = getApps().length > 0 ? getApp() : initializeApp({ projectId: firebaseProjectId });
 }
 
+const PRIMARY_ADMIN_EMAIL = 'tunasbertumbuhgroup@gmail.com';
+
+interface ServerResolvedMembership {
+  internalUserId: string;
+  email: string;
+  role: CanonicalInternalRole;
+  status: InternalMembershipStatus;
+  source: 'primary_owner' | 'env_allowlist' | 'none';
+}
+
+const VALID_CANONICAL_ROLES = new Set<CanonicalInternalRole>([
+  'director_owner',
+  'system_admin',
+  'division_manager',
+  'supervisor',
+  'staff_operator',
+  'finance',
+  'auditor',
+  'viewer',
+]);
+
+const VALID_MEMBERSHIP_STATUSES = new Set<InternalMembershipStatus>([
+  'invited',
+  'pending',
+  'active',
+  'suspended',
+  'revoked',
+]);
+
+function mapCanonicalToPartnerConsoleRole(role: CanonicalInternalRole): InternalConsoleRole | undefined {
+  switch (role) {
+    case 'director_owner':
+    case 'system_admin':
+      return 'super_admin';
+    case 'division_manager':
+      return 'commercial_pricing_analyst';
+    case 'supervisor':
+      return 'compliance_reviewer';
+    case 'finance':
+      return 'commercial_pricing_analyst';
+    case 'staff_operator':
+      return 'partner_support_agent';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Resolves internal membership strictly server-side from verified ID token claims
+ * and server-controlled policy (PRIMARY_ADMIN_EMAIL / INTERNAL_MEMBERSHIPS_JSON).
+ * Never trusts client-supplied role/membership payloads.
+ */
+function resolveInternalMembership(decoded: DecodedIdToken | undefined): ServerResolvedMembership | null {
+  if (!decoded || decoded.email_verified !== true) return null;
+  const email = (decoded.email || '').trim().toLowerCase();
+  if (!email) return null;
+
+  if (email === PRIMARY_ADMIN_EMAIL) {
+    return {
+      internalUserId: decoded.uid,
+      email,
+      role: 'director_owner',
+      status: 'active',
+      source: 'primary_owner',
+    };
+  }
+
+  const rawEnv = process.env.INTERNAL_MEMBERSHIPS_JSON;
+  if (rawEnv) {
+    try {
+      const parsed = JSON.parse(rawEnv) as Record<
+        string,
+        { role?: string; status?: string }
+      >;
+      const entry = parsed[email];
+      if (entry && entry.role && entry.status) {
+        const role = entry.role as CanonicalInternalRole;
+        const status = entry.status as InternalMembershipStatus;
+        if (VALID_CANONICAL_ROLES.has(role) && VALID_MEMBERSHIP_STATUSES.has(status)) {
+          return {
+            internalUserId: decoded.uid,
+            email,
+            role,
+            status,
+            source: 'env_allowlist',
+          };
+        }
+      }
+    } catch {
+      // Malformed env configuration fails closed.
+    }
+  }
+
+  return null;
+}
+
 interface AuthenticatedRequest extends express.Request {
   firebaseUser?: DecodedIdToken;
+  internalMembership?: ServerResolvedMembership | null;
 }
 
 async function requireFirebaseAuth(
@@ -89,6 +221,7 @@ async function requireFirebaseAuth(
       return;
     }
     req.firebaseUser = decoded;
+    req.internalMembership = resolveInternalMembership(decoded);
     next();
   } catch {
     res.status(401).json({
@@ -97,6 +230,48 @@ async function requireFirebaseAuth(
       error: 'Your authentication session is invalid or expired. Please sign in again.',
     });
   }
+}
+
+function requireInternalMembership(
+  req: AuthenticatedRequest,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const decision = evaluateInternalAccess({
+    authenticated: Boolean(req.firebaseUser),
+    emailVerified: req.firebaseUser?.email_verified === true,
+    membership: req.internalMembership ?? null,
+  });
+  if (!decision.allowed) {
+    res.status(403).json({
+      ok: false,
+      code: decision.reasonCode,
+      error: decision.message,
+    });
+    return;
+  }
+  next();
+}
+
+function requirePermission(moduleKey: WorkspaceModuleKey, verb: PermissionVerb) {
+  return (req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) => {
+    const decision = evaluateInternalAccess({
+      authenticated: Boolean(req.firebaseUser),
+      emailVerified: req.firebaseUser?.email_verified === true,
+      membership: req.internalMembership ?? null,
+      moduleKey,
+      verb,
+    });
+    if (!decision.allowed) {
+      res.status(403).json({
+        ok: false,
+        code: decision.reasonCode,
+        error: decision.message,
+      });
+      return;
+    }
+    next();
+  };
 }
 
 async function startServer() {
@@ -110,7 +285,12 @@ async function startServer() {
   const gasRateLimiter = createSlidingRateLimiter({ maxRequests: 20, windowMs: 60_000 });
   const conciergeRateLimiter = createSlidingRateLimiter({ maxRequests: 18, windowMs: 60_000 });
   const partnerHubLimiter = createSlidingRateLimiter({ maxRequests: 24, windowMs: 60_000 });
+  const commerceLimiter = createSlidingRateLimiter({ maxRequests: 40, windowMs: 60_000 });
   const partnerIdempotencySeen = new Map<string, { createdAt: number; result: unknown }>();
+  const commerceRfqs: CustomerRfqRecord[] = [...SEED_CUSTOMER_RFQS];
+  const commerceQuotations: CustomerQuotationRecord[] = [...SEED_CUSTOMER_QUOTATIONS];
+  const commerceOrders: DirectOrderRecord[] = [];
+  const publicCatalog = FLEXIBLE_CATALOG_PRODUCTS.map((p) => toPublicCustomerProduct(p));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -1004,7 +1184,8 @@ async function startServer() {
     }
   });
 
-  // COMOVIA Partner Hub — Server-Side RBAC, Tenant Isolation & Idempotency Guard (AT-16 / AT-17 / 19.2)
+  // COMOVIA Partner Hub — Hardened Server-Side RBAC, Tenant Isolation & Idempotency Guard
+  // Never trusts client-supplied internalRole or actorType='internal'.
   app.post('/api/partner-hub/authorize-action', requireFirebaseAuth, (req: AuthenticatedRequest, res) => {
     const idempotencyKey =
       typeof req.body?.idempotencyKey === 'string' ? req.body.idempotencyKey.trim().slice(0, 128) : '';
@@ -1014,13 +1195,33 @@ async function startServer() {
       return;
     }
 
-    const { actorType, actorOrgId, targetOrgId, supplierRole, internalRole, action } = req.body ?? {};
+    const { actorType, actorOrgId, targetOrgId, supplierRole, action } = req.body ?? {};
+    const verifiedMembership = req.internalMembership ?? null;
+    const isVerifiedInternal = verifiedMembership?.status === 'active';
+
+    if (actorType === 'internal' && !isVerifiedInternal) {
+      res.status(403).json({
+        ok: false,
+        allowed: false,
+        code: 'INTERNAL_MEMBERSHIP_REQUIRED',
+        error: 'Client cannot claim internal role. Active verified company membership is required.',
+      });
+      return;
+    }
+
+    const resolvedActorType: 'internal' | 'supplier' =
+      actorType === 'internal' && isVerifiedInternal ? 'internal' : 'supplier';
+    const serverInternalRole =
+      resolvedActorType === 'internal' && verifiedMembership
+        ? mapCanonicalToPartnerConsoleRole(verifiedMembership.role)
+        : undefined;
+
     const decision = authorizePartnerAction({
-      actorType: actorType === 'internal' ? 'internal' : 'supplier',
+      actorType: resolvedActorType,
       actorOrgId: typeof actorOrgId === 'string' ? actorOrgId : undefined,
       targetOrgId: typeof targetOrgId === 'string' ? targetOrgId : '',
       supplierRole,
-      internalRole,
+      internalRole: serverInternalRole,
       action,
     });
 
@@ -1044,9 +1245,257 @@ async function startServer() {
       ok: true,
       allowed: true,
       verifiedUid: req.firebaseUser?.uid,
+      actorTypeResolved: resolvedActorType,
       decision,
     });
   });
+
+  // COMOVIA Master Golden V4.0 — Governance Endpoints
+  app.get('/api/governance/membership/me', requireFirebaseAuth, (req: AuthenticatedRequest, res) => {
+    const m = req.internalMembership ?? null;
+    const evalResult = evaluateInternalAccess({
+      authenticated: true,
+      emailVerified: req.firebaseUser?.email_verified === true,
+      membership: m,
+    });
+    res.json({
+      ok: true,
+      uid: req.firebaseUser?.uid,
+      email: req.firebaseUser?.email,
+      emailVerified: req.firebaseUser?.email_verified === true,
+      membership: m
+        ? {
+            role: m.role,
+            status: m.status,
+            source: m.source,
+          }
+        : null,
+      access: evalResult,
+      iamLimitationNotice:
+        'Server-side Firestore membership reads require project-level IAM; runtime checks use verified ID tokens and server policy allowlists.',
+    });
+  });
+
+  app.get(
+    '/api/governance/connectors',
+    requireFirebaseAuth,
+    requireInternalMembership,
+    requirePermission('integrations', 'read'),
+    (_req, res) => {
+      const connectors = V4_CONNECTOR_REGISTRY.map((c) => {
+        if (c.id === 'conn-gemini') {
+          return {
+            ...c,
+            status: process.env.GEMINI_API_KEY ? 'connected_unverified' : 'available_for_setup',
+          };
+        }
+        if (c.id === 'conn-google-ws') {
+          return {
+            ...c,
+            status: isValidAppsScriptUrl(process.env.APPS_SCRIPT_GATEWAY_URL || '')
+              ? 'connected_unverified'
+              : 'available_for_setup',
+          };
+        }
+        return c;
+      });
+      res.json({
+        ok: true,
+        source: 'server_policy_registry',
+        connectors,
+      });
+    }
+  );
+
+  // COMOVIA Flexible Pricing & Dual-Path Commerce APIs (S-01, S-02, C-01, Q-02)
+  const resolveServerCustomerContext = async (req: express.Request): Promise<CustomerAccountContext> => {
+    const token = extractBearerToken(req.headers.authorization);
+    if (token && adminApp) {
+      try {
+        const decoded = await getAdminAuth(adminApp).verifyIdToken(token);
+        return {
+          isAuthenticated: true,
+          customerId: decoded.uid,
+          accountId: decoded.uid,
+          segment: 'b2b',
+          approvedAccountIds: [],
+        };
+      } catch {
+        // Fall through to guest context on invalid token for public read endpoints.
+      }
+    }
+    return {
+      isAuthenticated: false,
+      customerId: null,
+      accountId: null,
+      segment: 'guest',
+      approvedAccountIds: [],
+    };
+  };
+
+  app.get('/api/commerce/catalog', (_req, res) => {
+    res.json({
+      ok: true,
+      dataMode: 'DEMO_FIXTURE',
+      products: publicCatalog.map((p) => toPublicCustomerProduct(p)),
+    });
+  });
+
+  app.post('/api/commerce/price-display', async (req, res) => {
+    const limit = commerceLimiter.check(`ip:${req.ip || 'anon'}`);
+    if (!limit.allowed) {
+      res.status(429).json({ ok: false, error: 'Too many pricing requests.' });
+      return;
+    }
+    const { productId, variantId, market } = req.body ?? {};
+    const product = publicCatalog.find((p) => p.productId === productId);
+    if (!product) {
+      res.status(404).json({ ok: false, error: 'Product not found.' });
+      return;
+    }
+    const safeMarket: MarketCode = market === 'GLOBAL_EXPORT' ? 'GLOBAL_EXPORT' : 'ID_DOMESTIC';
+    const customer = await resolveServerCustomerContext(req);
+    const resolved = resolvePricingDisplay({
+      product,
+      variantId: typeof variantId === 'string' ? variantId : product.variants[0]?.variantId || '',
+      market: safeMarket,
+      customer,
+      rules: FLEXIBLE_PRICING_RULES,
+    });
+    res.json({ ok: true, resolved });
+  });
+
+  app.post('/api/commerce/cart/validate', async (req, res) => {
+    const limit = commerceLimiter.check(`ip:${req.ip || 'anon'}`);
+    if (!limit.allowed) {
+      res.status(429).json({ ok: false, error: 'Too many cart validation requests.' });
+      return;
+    }
+    const cart = req.body?.cart as DualPathCartState | undefined;
+    if (!cart || !Array.isArray(cart.directLines) || !Array.isArray(cart.rfqLines)) {
+      res.status(400).json({ ok: false, error: 'Invalid cart payload.' });
+      return;
+    }
+    const customer = await resolveServerCustomerContext(req);
+    const reconciled = reconcileCartWithCatalog({
+      cart,
+      products: publicCatalog,
+      rules: FLEXIBLE_PRICING_RULES,
+      customer,
+    });
+    res.json({ ok: true, cart: reconciled });
+  });
+
+  app.post('/api/commerce/rfq', async (req, res) => {
+    const limit = commerceLimiter.check(`rfq:${req.ip || 'anon'}`);
+    if (!limit.allowed) {
+      res.status(429).json({ ok: false, error: 'Too many RFQ submissions. Please wait a moment.' });
+      return;
+    }
+    const customer = await resolveServerCustomerContext(req);
+    const body = req.body ?? {};
+    const result = submitMultiLineRfq(
+      {
+        ...body,
+        customerAccountId: customer.isAuthenticated ? customer.accountId || 'guest-session' : 'guest-session',
+        isGuestSubmission: !customer.isAuthenticated,
+        market: body.market === 'GLOBAL_EXPORT' ? 'GLOBAL_EXPORT' : 'ID_DOMESTIC',
+      },
+      commerceRfqs
+    );
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.errorId });
+      return;
+    }
+    if (!result.deduplicated) {
+      commerceRfqs.unshift(result.rfq);
+    }
+    res.status(result.deduplicated ? 200 : 201).json({
+      ok: true,
+      deduplicated: result.deduplicated,
+      rfq: result.rfq,
+    });
+  });
+
+  app.post('/api/commerce/checkout', async (req, res) => {
+    const limit = commerceLimiter.check(`checkout:${req.ip || 'anon'}`);
+    if (!limit.allowed) {
+      res.status(429).json({ ok: false, error: 'Too many checkout requests.' });
+      return;
+    }
+    const customer = await resolveServerCustomerContext(req);
+    const result = createDirectOrderFromCheckout({
+      submission: req.body?.submission,
+      products: publicCatalog,
+      rules: FLEXIBLE_PRICING_RULES,
+      existingOrders: commerceOrders,
+      customer,
+    });
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.errorId });
+      return;
+    }
+    if (!result.deduplicated) {
+      commerceOrders.unshift(result.order);
+    }
+    res.status(result.deduplicated ? 200 : 201).json({
+      ok: true,
+      deduplicated: result.deduplicated,
+      order: result.order,
+    });
+  });
+
+  app.get('/api/commerce/quotations', requireFirebaseAuth, (req: AuthenticatedRequest, res) => {
+    const uid = req.firebaseUser?.uid;
+    const isInternal = req.internalMembership?.status === 'active';
+    const visible = isInternal
+      ? commerceQuotations
+      : commerceQuotations.filter((q) => q.customerAccountId === uid);
+    res.json({ ok: true, quotations: visible });
+  });
+
+  app.post(
+    '/api/commerce/quotations/:id/action',
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res) => {
+      const target = commerceQuotations.find((q) => q.quotationId === req.params.id);
+      const uid = req.firebaseUser?.uid || '';
+      if (!target || target.customerAccountId !== uid) {
+        // S-01: Uniform 403 denial without leaking record existence or contents
+        res.status(403).json({ ok: false, error: 'Akses ditolak.' });
+        return;
+      }
+      const { revisionId, action, note } = req.body ?? {};
+      const validActions = new Set<CustomerQuotationActionType>([
+        'ACCEPT',
+        'REQUEST_REVISION',
+        'ASK_QUESTION',
+        'DECLINE',
+      ]);
+      if (!validActions.has(action)) {
+        res.status(400).json({ ok: false, error: 'Invalid quotation action.' });
+        return;
+      }
+      const outcome = executeCustomerQuotationAction({
+        quotation: target,
+        requesterAccountId: uid,
+        revisionId: typeof revisionId === 'string' ? revisionId : '',
+        action,
+        note: typeof note === 'string' ? note.slice(0, 1000) : undefined,
+      });
+      if (!outcome.ok) {
+        res.status(outcome.statusCode).json({ ok: false, error: outcome.errorId });
+        return;
+      }
+      const idx = commerceQuotations.findIndex((q) => q.quotationId === target.quotationId);
+      if (idx >= 0) commerceQuotations[idx] = outcome.updatedQuotation;
+      res.json({
+        ok: true,
+        message: outcome.messageId,
+        quotation: outcome.updatedQuotation,
+      });
+    }
+  );
 
   if (!isProduction) {
     const disableHmr = process.env.DISABLE_HMR === 'true';

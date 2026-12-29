@@ -252,23 +252,40 @@
 }
 
 /* ============================================================================
-   BRAND LOGO SAFETY PLATE FOR MULTIPLY LOGOS ON DARK SURFACES
+   TRANSPARENT BRAND LOGO EDGE SEPARATION (NO OPAQUE WHITE PLATE BOX)
    ============================================================================ */
+.comovia-logo-edge,
+.comovia-logo-edge-light {
+  filter: drop-shadow(0 0 1px rgba(28, 28, 30, 0.22))
+    drop-shadow(0 1px 2px rgba(28, 28, 30, 0.14));
+}
+
+[data-theme="dark"] .comovia-logo-edge,
+.dark .comovia-logo-edge,
+.comovia-logo-edge-dark {
+  filter: drop-shadow(0 0 1px rgba(250, 249, 246, 0.78))
+    drop-shadow(0 0 3px rgba(250, 249, 246, 0.34))
+    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.52));
+}
+
+.comovia-wordmark-edge,
+.comovia-wordmark-edge-light {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 1px rgba(28, 28, 30, 0.12);
+}
+
+[data-theme="dark"] .comovia-wordmark-edge,
+.dark .comovia-wordmark-edge,
+.comovia-wordmark-edge-dark {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.78),
+    0 0 1px rgba(250, 249, 246, 0.35);
+}
+
+/* Kept as harmless transparent fallback if any legacy element still references it */
 .comovia-logo-plate {
-  --text-primary: #1C1C1E;
-  --text-secondary: #5A5A60;
-  --accent-primary: #6B1D2F;
-  background-color: #FAF9F6 !important;
-  color: #1C1C1E !important;
-  border-radius: 3px;
-}
-
-.comovia-brand-lockup {
-  padding: 0.125rem 0.375rem;
-}
-
-[data-theme="dark"] .comovia-logo-plate {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+  background-color: transparent;
 }
 
 /* ============================================================================

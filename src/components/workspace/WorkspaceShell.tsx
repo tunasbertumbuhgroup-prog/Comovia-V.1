@@ -20,6 +20,10 @@ import {
   MapPin,
   Building2,
   Sliders,
+  BarChart3,
+  FileCheck2,
+  Network,
+  KeyRound,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeContext';
 import type {
@@ -98,6 +102,31 @@ const PartnerHubInternalConsoleView = React.lazy(() =>
     default: m.PartnerHubInternalConsoleView,
   }))
 );
+const AnalyticsBiCenterView = React.lazy(() =>
+  import('./AnalyticsBiCenterView').then((m) => ({
+    default: m.AnalyticsBiCenterView,
+  }))
+);
+const DocumentIntelligenceCenterView = React.lazy(() =>
+  import('./DocumentIntelligenceCenterView').then((m) => ({
+    default: m.DocumentIntelligenceCenterView,
+  }))
+);
+const MultiAiGovernanceView = React.lazy(() =>
+  import('./MultiAiGovernanceView').then((m) => ({
+    default: m.MultiAiGovernanceView,
+  }))
+);
+const IntegrationConnectorCenterView = React.lazy(() =>
+  import('./IntegrationConnectorCenterView').then((m) => ({
+    default: m.IntegrationConnectorCenterView,
+  }))
+);
+const IdentityGovernanceView = React.lazy(() =>
+  import('./IdentityGovernanceView').then((m) => ({
+    default: m.IdentityGovernanceView,
+  }))
+);
 import type { InternalHubTab } from './PartnerHubInternalConsoleView';
 import type { PartnerHubStateSnapshot } from '../../utils/partnerHub/partnerHubSeed';
 import type { SupplierApplicationStatus } from '../../types/partnerHub';
@@ -108,18 +137,23 @@ import type {
 
 export type WorkspaceTab =
   | 'overview'
+  | 'analyticsBi'
   | 'rfqs'
   | 'contacts'
   | 'suppliers'
   | 'catalogUpload'
   | 'costing'
+  | 'documentsCenter'
   | 'agents'
+  | 'multiAiGovernance'
   | 'automation'
   | 'googleDrive'
   | 'googleSheets'
   | 'googleSuite'
   | 'logisticsMap'
   | 'integrations'
+  | 'connectorCenter'
+  | 'identityGovernance'
   | 'partnerHub'
   | 'dataLayer';
 
@@ -224,39 +258,98 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
 
   const pendingCount = props.approvals.filter((a) => a.status === 'pending').length;
 
-  const navItems: Array<{ id: WorkspaceTab; label: string; icon: React.ReactNode; count?: number }> = [
-    { id: 'overview', label: wt.nav.overview, icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'rfqs', label: wt.nav.rfqs, icon: <FileText className="h-4 w-4" />, count: props.rfqs.length },
-    { id: 'contacts', label: wt.nav.contacts, icon: <Users className="h-4 w-4" />, count: props.contacts.length },
-    { id: 'suppliers', label: wt.nav.suppliers, icon: <Factory className="h-4 w-4" /> },
-    { id: 'catalogUpload', label: wt.nav.catalogUpload, icon: <UploadCloud className="h-4 w-4" />, count: props.catalogItems.length },
-    { id: 'costing', label: wt.nav.costing, icon: <Calculator className="h-4 w-4" /> },
-    { id: 'agents', label: wt.nav.agents, icon: <Bot className="h-4 w-4" /> },
+  const navGroups: Array<{
+    groupLabel: string;
+    items: Array<{ id: WorkspaceTab; label: string; icon: React.ReactNode; count?: number }>;
+  }> = [
     {
-      id: 'automation',
-      label: wt.nav.automation,
-      icon: <ShieldCheck className="h-4 w-4" />,
-      count: pendingCount || undefined,
+      groupLabel: '01 · Command Center',
+      items: [
+        { id: 'overview', label: wt.nav.overview, icon: <LayoutDashboard className="h-4 w-4" /> },
+      ],
     },
-    { id: 'googleDrive', label: wt.nav.googleDrive, icon: <HardDrive className="h-4 w-4" /> },
-    { id: 'googleSheets', label: wt.nav.googleSheets, icon: <FileSpreadsheet className="h-4 w-4" /> },
-    { id: 'googleSuite', label: wt.nav.googleSuite, icon: <Mail className="h-4 w-4" /> },
-    { id: 'logisticsMap', label: wt.nav.logisticsMap, icon: <MapPin className="h-4 w-4" /> },
-    { id: 'integrations', label: wt.nav.integrations, icon: <Link2 className="h-4 w-4" /> },
     {
-      id: 'partnerHub',
-      label: activeLanguage.baseCode === 'id' ? 'Konsol Partner Hub' : 'Partner Hub Console',
-      icon: <Building2 className="h-4 w-4" />,
-      count:
-        props.hubState?.organizations.filter(
-          (o) =>
-            o.applicationStatus === 'SUBMITTED' ||
-            o.applicationStatus === 'RESUBMITTED' ||
-            o.applicationStatus === 'UNDER_REVIEW'
-        ).length || undefined,
+      groupLabel: '02 · Analytics & BI',
+      items: [
+        { id: 'analyticsBi', label: 'Analytics & BI Center', icon: <BarChart3 className="h-4 w-4" /> },
+      ],
     },
-    { id: 'dataLayer', label: wt.nav.dataLayer, icon: <Database className="h-4 w-4" /> },
+    {
+      groupLabel: '03 · Commerce & Sales',
+      items: [
+        { id: 'rfqs', label: wt.nav.rfqs, icon: <FileText className="h-4 w-4" />, count: props.rfqs.length },
+        { id: 'contacts', label: wt.nav.contacts, icon: <Users className="h-4 w-4" />, count: props.contacts.length },
+      ],
+    },
+    {
+      groupLabel: '04 · Partner & Sourcing',
+      items: [
+        {
+          id: 'partnerHub',
+          label: activeLanguage.baseCode === 'id' ? 'Konsol Partner Hub' : 'Partner Hub Console',
+          icon: <Building2 className="h-4 w-4" />,
+          count:
+            props.hubState?.organizations.filter(
+              (o) =>
+                o.applicationStatus === 'SUBMITTED' ||
+                o.applicationStatus === 'RESUBMITTED' ||
+                o.applicationStatus === 'UNDER_REVIEW'
+            ).length || undefined,
+        },
+        { id: 'suppliers', label: wt.nav.suppliers, icon: <Factory className="h-4 w-4" /> },
+      ],
+    },
+    {
+      groupLabel: '05 · Product & Quality',
+      items: [
+        { id: 'catalogUpload', label: wt.nav.catalogUpload, icon: <UploadCloud className="h-4 w-4" />, count: props.catalogItems.length },
+      ],
+    },
+    {
+      groupLabel: '06 · Operations & Logistics',
+      items: [
+        { id: 'logisticsMap', label: wt.nav.logisticsMap, icon: <MapPin className="h-4 w-4" /> },
+      ],
+    },
+    {
+      groupLabel: '07 · Finance & Commercial',
+      items: [
+        { id: 'costing', label: wt.nav.costing, icon: <Calculator className="h-4 w-4" /> },
+      ],
+    },
+    {
+      groupLabel: '08 · Admin & Documents',
+      items: [
+        { id: 'documentsCenter', label: 'Document Center', icon: <FileCheck2 className="h-4 w-4" /> },
+        {
+          id: 'automation',
+          label: wt.nav.automation,
+          icon: <ShieldCheck className="h-4 w-4" />,
+          count: pendingCount || undefined,
+        },
+        { id: 'googleDrive', label: wt.nav.googleDrive, icon: <HardDrive className="h-4 w-4" /> },
+        { id: 'googleSheets', label: wt.nav.googleSheets, icon: <FileSpreadsheet className="h-4 w-4" /> },
+        { id: 'googleSuite', label: wt.nav.googleSuite, icon: <Mail className="h-4 w-4" /> },
+      ],
+    },
+    {
+      groupLabel: '09 · Multi-AI Workspace',
+      items: [
+        { id: 'agents', label: wt.nav.agents, icon: <Bot className="h-4 w-4" /> },
+        { id: 'multiAiGovernance', label: 'AI Governance & Models', icon: <ShieldCheck className="h-4 w-4" /> },
+      ],
+    },
+    {
+      groupLabel: '10 · Integration & System',
+      items: [
+        { id: 'connectorCenter', label: 'Connector Registry', icon: <Network className="h-4 w-4" /> },
+        { id: 'identityGovernance', label: 'Identity & RBAC', icon: <KeyRound className="h-4 w-4" /> },
+        { id: 'integrations', label: wt.nav.integrations, icon: <Link2 className="h-4 w-4" /> },
+        { id: 'dataLayer', label: wt.nav.dataLayer, icon: <Database className="h-4 w-4" /> },
+      ],
+    },
   ];
+  const navItems = navGroups.flatMap((g) => g.items);
 
   const handleSelectNav = (tab: WorkspaceTab) => {
     props.onChangeTab(tab);
@@ -267,47 +360,54 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
     <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors">
       {/* Desktop Deep Navy Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col bg-[#0B1220] text-[#F8F8F6] lg:flex comovia-keep-static">
-        <div className="flex h-[72px] items-center border-b border-[#C5A25D]/35 bg-[#FAF9F6] px-4 comovia-logo-plate rounded-none">
+        <div className="flex h-[72px] items-center border-b border-white/10 px-5">
           <button
             type="button"
             onClick={props.onBackToSite}
             aria-label="Back to COMOVIA® public website"
             className="flex w-full items-center justify-start"
           >
-            <ComoviaHeaderBrand showSubtitle={false} />
+            <ComoviaHeaderBrand showSubtitle={false} surface="dark" />
           </button>
         </div>
 
-        <nav aria-label="Workspace navigation" className="flex-1 space-y-1 p-4">
-          {navItems.map((item) => {
-            const active = props.activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectNav(item.id)}
-                className={`flex w-full items-center justify-between gap-3 rounded-sm px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[#7A1F33] text-[#F8F8F6]'
-                    : 'text-[#CBD5E1] hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-3 min-w-0">
-                  {item.icon}
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {item.count !== undefined && (
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      active ? 'text-[#F8F8F6]' : 'text-[#DAC088]'
+        <nav aria-label="Workspace navigation" className="flex-1 overflow-y-auto space-y-4 p-3.5">
+          {navGroups.map((group) => (
+            <div key={group.groupLabel} className="space-y-1">
+              <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#94A3B8]">
+                {group.groupLabel}
+              </p>
+              {group.items.map((item) => {
+                const active = props.activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectNav(item.id)}
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-sm px-3 py-2 text-left text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[#7A1F33] text-[#F8F8F6]'
+                        : 'text-[#CBD5E1] hover:bg-white/5 hover:text-white'
                     }`}
                   >
-                    {item.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.count !== undefined && (
+                      <span
+                        className={`font-mono text-[11px] tabular-nums ${
+                          active ? 'text-[#F8F8F6]' : 'text-[#DAC088]'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-white/10 p-4 space-y-3">
@@ -354,37 +454,44 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="w-72 bg-[#0B1220] text-[#F8F8F6] flex flex-col comovia-keep-static">
-            <div className="flex h-[72px] items-center justify-between border-b border-[#C5A25D]/35 bg-[#FAF9F6] px-4 comovia-logo-plate rounded-none">
-              <ComoviaHeaderBrand showSubtitle={false} />
+            <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4">
+              <ComoviaHeaderBrand showSubtitle={false} surface="dark" />
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
                 aria-label="Close workspace navigation"
-                className="p-1 text-[#0E1525] comovia-keep-static"
+                className="p-1 text-[#F8F8F6]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 space-y-1 p-4">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectNav(item.id)}
-                  className={`flex w-full items-center justify-between rounded-sm px-3.5 py-2.5 text-xs font-medium ${
-                    props.activeTab === item.id
-                      ? 'bg-[#7A1F33] text-white'
-                      : 'text-[#CBD5E1] hover:bg-white/5'
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    {item.icon}
-                    {item.label}
-                  </span>
-                  {item.count !== undefined && (
-                    <span className="font-mono text-[11px]">{item.count}</span>
-                  )}
-                </button>
+            <nav className="flex-1 overflow-y-auto space-y-4 p-4">
+              {navGroups.map((group) => (
+                <div key={group.groupLabel} className="space-y-1">
+                  <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#94A3B8]">
+                    {group.groupLabel}
+                  </p>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectNav(item.id)}
+                      className={`flex w-full items-center justify-between rounded-sm px-3 py-2 text-xs font-medium ${
+                        props.activeTab === item.id
+                          ? 'bg-[#7A1F33] text-white'
+                          : 'text-[#CBD5E1] hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {item.icon}
+                        {item.label}
+                      </span>
+                      {item.count !== undefined && (
+                        <span className="font-mono text-[11px]">{item.count}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               ))}
             </nav>
             <div className="border-t border-white/10 p-4 space-y-3">
@@ -587,6 +694,27 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
                 onGenerateAgreementDraft={props.onGenerateHubAgreementDraft}
               />
             )}
+          {props.activeTab === 'analyticsBi' && (
+            <AnalyticsBiCenterView
+              rfqs={props.rfqs}
+              suppliers={props.suppliers}
+              approvals={props.approvals}
+              orders={props.orders}
+              contacts={props.contacts}
+              catalogItems={props.catalogItems}
+              connectedApps={props.connectedApps}
+            />
+          )}
+          {props.activeTab === 'documentsCenter' && (
+            <DocumentIntelligenceCenterView
+              partnerDocuments={props.hubState?.documents ?? []}
+            />
+          )}
+          {props.activeTab === 'multiAiGovernance' && <MultiAiGovernanceView />}
+          {props.activeTab === 'connectorCenter' && <IntegrationConnectorCenterView />}
+          {props.activeTab === 'identityGovernance' && (
+            <IdentityGovernanceView currentEmail={props.currentUser?.email} />
+          )}
           {props.activeTab === 'dataLayer' && (
             <DataLayerView
               activeAdapter={props.activeAdapter}

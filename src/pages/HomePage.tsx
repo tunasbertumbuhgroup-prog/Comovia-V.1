@@ -162,19 +162,21 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Floating AI Trade Concierge Launcher (Bottom Left) */}
-      <div className="fixed bottom-4 left-4 z-40 sm:bottom-6 sm:left-6">
+      <div className="fixed bottom-4 left-3 z-40 sm:bottom-6 sm:left-6">
         <button
           type="button"
           onClick={() => setConciergeOpen(true)}
-          className="group inline-flex items-center gap-2.5 rounded-sm border border-[#C5A25D]/40 bg-[#0B1220]/90 px-3.5 py-2 text-xs font-semibold text-[#FAF9F6] shadow-xl backdrop-blur-md transition-all hover:border-[#DAC088] hover:bg-[#6B1D2F]"
+          className="group inline-flex h-10 items-center gap-2 rounded-sm border border-[#C5A25D]/40 bg-[#0B1220]/90 px-2.5 sm:h-auto sm:gap-2.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#FAF9F6] shadow-xl backdrop-blur-md transition-all hover:border-[#DAC088] hover:bg-[#6B1D2F]"
           aria-label={isId ? 'Buka AI Trade Concierge' : 'Open AI Trade Concierge'}
         >
           <div className="flex h-6 w-6 items-center justify-center rounded-sm bg-[#6B1D2F] text-white group-hover:bg-[#87263C]">
             <Bot className="h-3.5 w-3.5" />
           </div>
           <div className="flex flex-col text-left">
-            <span className="text-[11px] font-semibold text-[#FAF9F6]">AI Concierge</span>
-            <span className="text-[9px] font-mono text-[#DAC088] flex items-center gap-1">
+            <span className="text-[11px] font-semibold text-[#FAF9F6] whitespace-nowrap">
+              AI Concierge
+            </span>
+            <span className="hidden sm:flex text-[9px] font-mono text-[#DAC088] items-center gap-1 whitespace-nowrap">
               <Sparkles className="h-2 w-2" />
               {isId ? 'Konsultasi Perdagangan' : 'Trade Desk'}
             </span>

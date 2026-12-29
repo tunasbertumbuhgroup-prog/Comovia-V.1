@@ -9,8 +9,7 @@ import {
   ShoppingBag,
   X,
 } from 'lucide-react';
-import type { PortalAudience, PortalUser, UserRole } from '../types/domain';
-import { ROLE_PROFILES } from '../utils/workflowRules';
+import type { PortalAudience, PortalUser } from '../types/domain';
 import { ComoviaHeaderBrand } from './BrandMark';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
@@ -93,7 +92,6 @@ export const PortalLoginModal: React.FC<Props> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [internalRole, setInternalRole] = useState<UserRole>('managing_director');
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -161,7 +159,6 @@ export const PortalLoginModal: React.FC<Props> = ({
       companyName:
         companyName.trim() ||
         (audience === 'internal' ? 'PT. Tunas Bertumbuh Group' : 'Connected Account'),
-      internalRole: audience === 'internal' ? internalRole : undefined,
       signedInAt: new Date().toISOString(),
       authMode: authModeVal,
       providerLabel,
@@ -619,49 +616,33 @@ export const PortalLoginModal: React.FC<Props> = ({
               )}
             </div>
 
-            {(authMode === 'register' || audience === 'internal') && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {authMode === 'register' && (
-                  <div className={audience === 'internal' ? '' : 'sm:col-span-2'}>
-                    <label
-                      htmlFor="portal-company"
-                      className="block text-xs font-medium text-[#0E1525]"
-                    >
-                      {isId ? 'Perusahaan / Instansi' : 'Company / Organization'}
-                    </label>
-                    <input
-                      id="portal-company"
-                      type="text"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      placeholder={isId ? 'Nama usaha (opsional)' : 'Organization (optional)'}
-                      className="mt-1 min-h-[40px] w-full rounded-sm border border-[#0E1525]/20 bg-white px-3 py-2 text-xs text-[#0E1525] focus:border-[#7A1F33] focus:outline-none"
-                    />
-                  </div>
-                )}
+            {authMode === 'register' && (
+              <div>
+                <label
+                  htmlFor="portal-company"
+                  className="block text-xs font-medium text-[#0E1525]"
+                >
+                  {isId ? 'Perusahaan / Instansi' : 'Company / Organization'}
+                </label>
+                <input
+                  id="portal-company"
+                  type="text"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder={isId ? 'Nama usaha (opsional)' : 'Organization (optional)'}
+                  className="mt-1 min-h-[40px] w-full rounded-sm border border-[#0E1525]/20 bg-white px-3 py-2 text-xs text-[#0E1525] focus:border-[#7A1F33] focus:outline-none"
+                />
+              </div>
+            )}
 
-                {audience === 'internal' && (
-                  <div className={authMode === 'register' ? '' : 'sm:col-span-2'}>
-                    <label
-                      htmlFor="portal-role"
-                      className="block text-xs font-medium text-[#0E1525]"
-                    >
-                      {isId ? 'Peran Internal (RBAC)' : 'Internal Role (RBAC)'}
-                    </label>
-                    <select
-                      id="portal-role"
-                      value={internalRole}
-                      onChange={(e) => setInternalRole(e.target.value as UserRole)}
-                      className="mt-1 min-h-[40px] w-full rounded-sm border border-[#0E1525]/20 bg-white px-2.5 py-2 text-xs text-[#0E1525] focus:border-[#7A1F33] focus:outline-none"
-                    >
-                      {(Object.keys(ROLE_PROFILES) as UserRole[]).map((r) => (
-                        <option key={r} value={r}>
-                          {ROLE_PROFILES[r].title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+            {audience === 'internal' && (
+              <div
+                data-testid="internal-membership-notice"
+                className="rounded-sm border border-[#0E1525]/15 bg-[#F5F6F8] px-3 py-2.5 text-[11px] leading-relaxed text-[#334155]"
+              >
+                {isId
+                  ? 'Peran dan izin akses internal tidak dapat dipilih dari perangkat klien. Otorisasi ditetapkan secara otomatis berdasarkan membership perusahaan terverifikasi di server.'
+                  : 'Internal roles and permissions cannot be self-selected on the client. Authorization is resolved strictly from verified server-side company membership.'}
               </div>
             )}
 

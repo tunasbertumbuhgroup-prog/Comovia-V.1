@@ -25,6 +25,7 @@ interface Props {
   target?: OrderModalTarget | null;
   directLines?: CartLineItem[] | null;
   market?: MarketCode;
+  customerAccountId?: string;
   defaultBuyer?: { name: string; companyName: string; email: string; phone: string };
   onClose: () => void;
   onSubmitOrder: (payload: {
@@ -51,6 +52,7 @@ export const OrderModal: React.FC<Props> = ({
   target,
   directLines,
   market = 'ID_DOMESTIC',
+  customerAccountId,
   defaultBuyer,
   onClose,
   onSubmitOrder,
@@ -58,6 +60,7 @@ export const OrderModal: React.FC<Props> = ({
   onClearDirectCartLines,
 }) => {
   const isMultiLineCart = Boolean(directLines && directLines.length > 0);
+  const isRestockAlert = Boolean(!isMultiLineCart && target?.stockStatus === 'out_of_stock');
   const [step, setStep] = useState<number>(1);
   const [orderChannel, setOrderChannel] = useState<'B2B' | 'B2C'>('B2B');
   const [quantity, setQuantity] = useState(1);
@@ -151,7 +154,7 @@ export const OrderModal: React.FC<Props> = ({
         orderId,
         orderNumber,
         idempotencyKey: `checkout-${orderId}`,
-        customerAccountId: 'cust-demo-b2b',
+        customerAccountId: customerAccountId || 'guest-direct',
         status: paymentMethod === 'BANK_TRANSFER_VERIFIED' ? 'AWAITING_PAYMENT' : 'PENDING_CONFIRMATION',
         market,
         currencyTotals: [{ currency: currencyCode, amount: computedSubtotal, lineCount: directLines!.length }],
@@ -186,7 +189,7 @@ export const OrderModal: React.FC<Props> = ({
       if (onClearDirectCartLines) onClearDirectCartLines();
     } else if (target) {
       const legacyRec = onSubmitOrder({
-        type: 'order',
+        type: isRestockAlert ? 'restock_alert' : 'order',
         productId: target.productId,
         productName: target.productName,
         division: target.division,
@@ -196,7 +199,7 @@ export const OrderModal: React.FC<Props> = ({
         phone: phone.trim(),
         quantity: Math.max(1, Number(quantity) || 1),
         unit: target.unit,
-        estimatedTotal: computedSubtotal,
+        estimatedTotal: isRestockAlert ? null : computedSubtotal,
         currency: target.currency,
         orderChannel,
         notes: notes.trim(),
@@ -228,7 +231,11 @@ export const OrderModal: React.FC<Props> = ({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
-              {isMultiLineCart ? 'Direct Checkout 7-Langkah (Cart Terpadu)' : 'Direct Purchase COMOVIA®'}
+              {isMultiLineCart
+                ? 'Direct Checkout 7-Langkah (Cart Terpadu)'
+                : isRestockAlert
+                ? 'Notifikasi Stok Tersedia'
+                : 'Direct Purchase COMOVIA®'}
             </p>
             <h2 id="order-modal-title" className="mt-1 font-display text-2xl font-semibold text-[var(--text-primary)]">
               {isMultiLineCart ? `Checkout ${directLines!.length} Item Direct` : target?.productName}
@@ -695,8 +702,8 @@ export const OrderModal: React.FC<Props> = ({
                   type="submit"
                   className="inline-flex items-center gap-2 rounded-sm bg-[var(--accent-solid)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-on-solid)] hover:bg-[var(--accent-hover)]"
                 >
-                  <ShoppingBag className="h-3.5 w-3.5" />
-                  <span>Kirim Pesanan</span>
+                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isRestockAlert ? 'Daftar Notifikasi Stok' : 'Kirim Pesanan'}</span>
                 </button>
               </div>
             </form>

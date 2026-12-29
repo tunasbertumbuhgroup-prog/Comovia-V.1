@@ -21,7 +21,7 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
   onSelectStage,
   isId = false,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   const scrollToStage = (stage: WebildStageInfo) => {
     onSelectStage(stage);
@@ -33,27 +33,32 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
   return (
     <aside
       aria-label="3D Experience Director Controls"
-      className="fixed bottom-4 right-4 z-40 max-w-[calc(100vw-2rem)] select-none sm:bottom-6 sm:right-6"
+      className="fixed bottom-4 right-3 z-40 max-w-[calc(100vw-1.5rem)] select-none sm:bottom-6 sm:right-6"
     >
       <div className="overflow-hidden rounded-sm border border-[#C5A25D]/30 bg-[#0B1220]/90 text-[#FAF9F6] shadow-2xl backdrop-blur-md">
         {/* Header Bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3.5 py-2">
+        <div
+          className={`flex items-center justify-between gap-2.5 px-3 py-2 ${
+            collapsed ? '' : 'border-b border-white/10'
+          }`}
+        >
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 rounded-full bg-[#DAC088] shadow-[0_0_8px_#DAC088]" />
             <span className="font-mono text-[10px] tracking-widest uppercase text-[#DAC088]">
-              COMOVIA 3D DIRECTOR
+              <span className="hidden sm:inline">COMOVIA </span>3D DIRECTOR
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] text-[#A1A1AA]">
+          <div className="flex items-center gap-1.5">
+            <span className="hidden sm:inline font-mono text-[10px] text-[#A1A1AA]">
               ACT 0{currentStage.index}/05
             </span>
             <button
               type="button"
               onClick={() => setCollapsed(!collapsed)}
               aria-label={collapsed ? 'Expand 3D Director' : 'Collapse 3D Director'}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-[#A1A1AA] hover:bg-white/10 hover:text-white transition-colors"
+              aria-expanded={!collapsed}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-[#A1A1AA] hover:bg-white/10 hover:text-white transition-colors"
             >
               {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>

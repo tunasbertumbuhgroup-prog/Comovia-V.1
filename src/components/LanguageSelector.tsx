@@ -303,7 +303,7 @@ export const LanguageSelector: React.FC<Props> = ({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`Select language (current: ${activeLanguage.nativeLabel})`}
-        className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${buttonClass}`}
+        className={`inline-flex h-9 items-center gap-1 sm:gap-1.5 rounded-sm border px-1.5 sm:px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${buttonClass}`}
       >
         <Globe className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
         <span className="uppercase">{activeLanguage.baseCode}</span>

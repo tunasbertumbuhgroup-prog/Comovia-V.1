@@ -2,7 +2,7 @@ import React, { Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import type { StoryLocalePack } from '../../i18n/storyTranslations';
-import { COMOVIA_LOGO_SRC } from '../BrandMark';
+import { ComoviaEmblem } from '../BrandMark';
 import { HeroReveal } from '../MotionPrimitives';
 import { OpeningStaticBackdrop } from './StoryFallbacks';
 
@@ -31,14 +31,19 @@ export const HeroExperience: React.FC<HeroExperienceProps> = ({ copy }) => {
         {/* Left Narrative Column — Loads Immediately Without Preloader Blocking */}
         <div className="relative z-10 lg:col-span-6 lg:pr-4">
           <HeroReveal delay={0}>
-            <div dir="ltr" className="inline-flex items-center gap-3 rounded-sm bg-[#FAF9F6] px-3 py-1.5 shadow-sm">
-              <img
-                src={COMOVIA_LOGO_SRC}
-                alt="COMOVIA — A Brand of PT. TUNAS BERTUMBUH GROUP"
-                className="h-7 w-auto object-contain mix-blend-multiply"
-              />
-              <span className="h-4 w-px bg-[#E5E2DC]" aria-hidden="true" />
-              <span className="text-[11px] font-semibold tracking-[0.06em] text-[#6B1D2F]">
+            <div
+              dir="ltr"
+              className="inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-sm border border-white/15 bg-white/[0.04] px-3 py-1.5 backdrop-blur-sm"
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <ComoviaEmblem className="h-5" surface="dark" />
+                <span className="font-display text-sm font-semibold tracking-[0.08em] text-[#F8F8F6] comovia-wordmark-edge-dark">
+                  COMOVI<span className="text-[#E5B869]">A</span>
+                  <sup className="ml-0.5 font-sans text-[8px] font-semibold text-[#CBD5E1]">®</sup>
+                </span>
+              </span>
+              <span className="hidden h-3.5 w-px bg-white/20 sm:inline-block" aria-hidden="true" />
+              <span className="text-[10.5px] font-semibold tracking-[0.08em] text-[#E5C98B] sm:text-[11px]">
                 PT. TUNAS BERTUMBUH GROUP
               </span>
             </div>

@@ -66,7 +66,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           : 'border-b border-[#E5E2DC]/60 dark:border-[#363C46]/60 bg-[#FAF9F6]/90 dark:bg-[#15171B]/90 backdrop-blur-sm'
       }`}
     >
-      <div className="mx-auto flex h-14 md:h-[72px] max-w-[1200px] items-center justify-between gap-1.5 sm:gap-6 px-2.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 md:h-[72px] max-w-[1200px] items-center justify-between gap-1 sm:gap-6 px-2.5 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line Wordmark */}
         <Link
           to="/"
@@ -113,7 +113,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               <span className="font-mono tabular-nums">{cartItemCount}</span>
             </button>
           )}
-          <ThemeQuickToggle showLabel={false} />
+          <ThemeQuickToggle scope="public" showLabel={false} />
           <LanguageSelector variant="light" align="right" />
           <Link
             to="/contact"
@@ -131,17 +131,17 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               data-testid="header-cart-trigger-mobile"
               onClick={onOpenCart}
               aria-label={`Keranjang (${cartItemCount} item)`}
-              className="inline-flex h-9 items-center gap-1 rounded-sm border border-[#E5E2DC] dark:border-[#363C46] bg-[#FAF9F6] dark:bg-[#202329] px-2 text-[11px] font-mono font-semibold text-[#1C1C1E] dark:text-[#F3F4F6] shrink-0"
+              className="inline-flex h-9 items-center gap-1 rounded-sm border border-[#E5E2DC] dark:border-[#363C46] bg-[#FAF9F6] dark:bg-[#202329] px-1.5 text-[11px] font-mono font-semibold text-[#1C1C1E] dark:text-[#F3F4F6] shrink-0"
             >
               <ShoppingBag className="h-3.5 w-3.5 text-[#6B1D2F] dark:text-[#D47A91]" aria-hidden="true" />
               <span className="tabular-nums">{cartItemCount}</span>
             </button>
           )}
-          <ThemeQuickToggle />
+          <ThemeQuickToggle scope="public" />
           <LanguageSelector variant="light" align="auto" />
           <Link
             to="/contact"
-            className="rounded-sm bg-[#6B1D2F] dark:bg-[#D47A91] dark:text-[#15171B] px-2 py-1.5 text-[11px] font-semibold text-[#FAF9F6] whitespace-nowrap shrink-0 hover:bg-[#521422]"
+            className="hidden min-[460px]:inline-flex h-9 items-center rounded-sm bg-[#6B1D2F] dark:bg-[#D47A91] dark:text-[#15171B] px-2.5 text-[11px] font-semibold text-[#FAF9F6] whitespace-nowrap shrink-0 hover:bg-[#521422]"
           >
             RFQ
           </Link>
@@ -150,7 +150,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-[#E5E2DC] dark:border-[#363C46] bg-[#FAF9F6] dark:bg-[#202329] text-[#1C1C1E] dark:text-[#F3F4F6]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-[#E5E2DC] dark:border-[#363C46] bg-[#FAF9F6] dark:bg-[#202329] text-[#1C1C1E] dark:text-[#F3F4F6] shrink-0"
           >
             {mobileMenuOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
           </button>
@@ -219,7 +219,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               {activeLanguage.baseCode === 'id' ? 'Tema Tampilan' : 'Theme Mode'}:
             </span>
-            <ThemeQuickToggle showLabel={true} align="right" />
+            <ThemeQuickToggle scope="public" showLabel={true} align="right" />
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
