@@ -160,8 +160,8 @@ export const LanguageSelector: React.FC<Props> = ({
 
   const buttonClass =
     variant === 'dark' || variant === 'transparent-dark'
-      ? 'comovia-keep-static border-white/25 bg-white/[0.04] text-[#FAF9F6] hover:border-[#C5A25D]/70 hover:bg-white/[0.08]'
-      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]';
+      ? 'comovia-keep-static bg-transparent text-[#F8F4EF] hover:text-[#E2C799]'
+      : 'bg-transparent text-[var(--text-primary)] hover:text-[var(--accent-primary)]';
 
   const popoverNode =
     open && typeof document !== 'undefined'
@@ -303,7 +303,7 @@ export const LanguageSelector: React.FC<Props> = ({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`Select language (current: ${activeLanguage.nativeLabel})`}
-        className={`inline-flex h-9 items-center gap-1 sm:gap-1.5 rounded-sm border px-1.5 sm:px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${buttonClass}`}
+        className={`inline-flex h-9 items-center gap-1 sm:gap-1.5 px-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${buttonClass}`}
       >
         <Globe className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
         <span className="uppercase">{activeLanguage.baseCode}</span>

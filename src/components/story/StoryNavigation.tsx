@@ -54,20 +54,20 @@ export const StoryNavigation: React.FC<StoryNavigationProps> = ({
     <>
       {/* Top thin scroll-progress hairline */}
       <div
-        className="pointer-events-none fixed inset-x-0 top-14 md:top-[72px] z-40 h-[2px] bg-[#E5E2DC]/45"
+        className="pointer-events-none fixed inset-x-0 top-14 md:top-[72px] z-40 h-[2px] bg-[#E2C799]/20"
         role="progressbar"
         aria-label={progressLabel}
       >
         <motion.div
-          className="h-full origin-left bg-[#6B1D2F]"
+          className="h-full origin-left bg-[#E2C799]"
           style={reducedMotion ? { scaleX: 1 } : { scaleX: scrollYProgress }}
         />
       </div>
 
-      {/* Desktop Right-Edge Editorial Chapter Rail (xl+ only to keep viewports spacious) */}
+      {/* Desktop Right-Edge Borderless Linked Chapter Rail (xl+ only) */}
       <nav
         aria-label={ariaLabel}
-        className="fixed right-4 top-1/2 z-40 hidden -translate-y-1/2 xl:flex flex-col gap-1.5 rounded-sm border border-[#E5E2DC]/80 bg-[#FAF9F6]/90 p-2 shadow-sm backdrop-blur-sm"
+        className="fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 xl:flex flex-col items-end gap-2"
       >
         {chapters.map((ch) => {
           const active = activeId === ch.id;
@@ -78,14 +78,24 @@ export const StoryNavigation: React.FC<StoryNavigationProps> = ({
               onClick={() => jumpToChapter(ch.id)}
               title={`${ch.num} · ${ch.label}`}
               aria-current={active ? 'location' : undefined}
-              className={`group flex items-center gap-2 rounded-sm px-2 py-1 text-left text-[10px] font-medium transition-colors ${
+              className={`comovia-link-light group flex items-center gap-2 py-0.5 text-right text-[10px] font-medium tracking-[0.12em] transition-colors comovia-cinema-text ${
                 active
-                  ? 'bg-[#6B1D2F] text-[#FAF9F6]'
-                  : 'text-[#5A5A60] hover:bg-[#F4F2ED] hover:text-[#1C1C1E]'
+                  ? 'text-[#E2C799]'
+                  : 'text-[#F8F4EF]/65 hover:text-[#F8F4EF]'
               }`}
             >
-              <span className="font-mono tabular-nums">{ch.num}</span>
-              <span className="hidden 2xl:inline max-w-[78px] truncate">{ch.label}</span>
+              <span className="hidden 2xl:inline max-w-[92px] truncate uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                {ch.label}
+              </span>
+              <span className={`font-mono tabular-nums ${active ? 'font-semibold' : ''}`}>
+                {ch.num}
+              </span>
+              <span
+                className={`h-[1.5px] transition-all ${
+                  active ? 'w-5 bg-[#E2C799]' : 'w-2 bg-[#F8F4EF]/35 group-hover:w-3.5 group-hover:bg-[#F8F4EF]'
+                }`}
+                aria-hidden="true"
+              />
             </button>
           );
         })}

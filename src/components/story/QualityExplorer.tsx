@@ -2,7 +2,7 @@ import React, { Suspense, useState } from 'react';
 import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { StoryLocalePack } from '../../i18n/storyTranslations';
 import { QUALITY_DIMENSIONS, SPECIMEN_DEFINITIONS } from '../../data/storyContent';
-import { ScrollReveal } from '../MotionPrimitives';
+import { ScrollReveal, StaggeredTextReveal } from '../MotionPrimitives';
 
 const QualitySpecimen3D = React.lazy(() => import('./QualitySpecimen3D'));
 
@@ -35,54 +35,58 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
   const specimenFallback = (
     <div
       data-testid="quality-specimen-fallback"
-      className="flex h-full w-full flex-col items-center justify-center rounded-sm bg-[#0D1526] p-6 text-center text-[#FAF9F6]"
+      className="flex h-full w-full flex-col items-center justify-center rounded-sm bg-[#0D1526]/70 p-6 text-center text-[#F8F4EF]"
     >
       <div
-        className="h-24 w-24 rounded-full border-2 border-[#C5A25D]/70 flex items-center justify-center"
+        className="h-24 w-24 rounded-full border border-[#E2C799]/70 flex items-center justify-center"
         style={{ backgroundColor: `#${activeSpecimen.primaryColorHex.toString(16).padStart(6, '0')}` }}
       >
-        <span className="font-mono text-xs text-[#FAF9F6]">3D</span>
+        <span className="font-mono text-xs text-[#F8F4EF]">3D</span>
       </div>
       <p className="mt-4 font-display text-2xl font-semibold">
         {isId ? activeSpecimen.nameId : activeSpecimen.name}
       </p>
-      <p className="mt-1 font-mono text-xs text-[#DAC088]">{activeSpecimen.gradeLabel}</p>
+      <p className="mt-1 font-mono text-xs text-[#E2C799]">{activeSpecimen.gradeLabel}</p>
     </div>
   );
 
   return (
     <section
       id="ch-06"
-      className="scroll-mt-16 border-b border-[#E5E2DC] bg-[#F4F2ED] text-[#1C1C1E] md:scroll-mt-[72px]"
+      className="scroll-mt-16 bg-transparent text-[#F8F4EF] md:scroll-mt-[72px]"
     >
-      <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+      <div className="mx-auto max-w-[1200px] px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <ScrollReveal>
-          <p className="text-xs font-medium tracking-[0.08em] uppercase text-[#6B1D2F]">
-            {copy.eyebrow}
-          </p>
-          <h2 className="mt-3 font-display text-[clamp(2rem,3.6vw,3.2rem)] font-semibold leading-[1.1] tracking-tight text-[#1C1C1E] [text-wrap:balance]">
-            {copy.title}
-          </h2>
-          <p className="prose-measure mt-4 text-[15px] leading-[1.65] text-[#5A5A60]">
-            {copy.lead}
-          </p>
+          <div className="comovia-cinema-text">
+            <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#E2C799]">
+              {copy.eyebrow}
+            </p>
+            <StaggeredTextReveal
+              as="h2"
+              text={copy.title}
+              className="mt-3 font-display text-[clamp(2rem,3.6vw,3.2rem)] font-semibold leading-[1.08] tracking-tight text-[#F8F4EF] [text-wrap:balance]"
+            />
+            <p className="prose-measure mt-4 text-[15px] leading-[1.75] text-[#DCD7CE]">
+              {copy.lead}
+            </p>
+          </div>
         </ScrollReveal>
 
-        {/* Interactive 3D Physical Specimen Bench */}
-        <div className="mt-12 grid grid-cols-1 gap-8 rounded-sm border border-[#E5E2DC] bg-white p-6 sm:p-8 lg:grid-cols-12">
+        {/* Seamless Interactive 3D Physical Specimen Bench */}
+        <div className="comovia-cinema-surface mt-12 grid grid-cols-1 gap-8 rounded-sm p-6 sm:p-8 lg:grid-cols-12">
           <div className="lg:col-span-7 flex flex-col">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#6B1D2F]">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#E2C799]">
                   {copy.specimenTitle}
                 </p>
-                <p className="mt-1 text-xs text-[#5A5A60]">{copy.specimenHint}</p>
+                <p className="mt-1 text-xs text-[#D6D1C7]">{copy.specimenHint}</p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
-                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 text-[11px] font-semibold text-[#1C1C1E] hover:border-[#6B1D2F]"
+                  className="comovia-link-light inline-flex items-center gap-1 py-0.5 text-[11px] font-medium text-[#F8F4EF] hover:text-[#E2C799]"
                   aria-label={copy.zoomOut}
                   title={copy.zoomOut}
                 >
@@ -92,7 +96,7 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.min(1.45, Number((z + 0.15).toFixed(2))))}
-                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 text-[11px] font-semibold text-[#1C1C1E] hover:border-[#6B1D2F]"
+                  className="comovia-link-light inline-flex items-center gap-1 py-0.5 text-[11px] font-medium text-[#F8F4EF] hover:text-[#E2C799]"
                   aria-label={copy.zoomIn}
                   title={copy.zoomIn}
                 >
@@ -105,7 +109,7 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
                     setZoomLevel(1);
                     setResetToken((n) => n + 1);
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 text-[11px] font-semibold text-[#1C1C1E] hover:border-[#6B1D2F]"
+                  className="comovia-link-light inline-flex items-center gap-1 py-0.5 text-[11px] font-medium text-[#E2C799] hover:text-[#F8F4EF]"
                   aria-label={copy.rotateReset}
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -114,7 +118,7 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
               </div>
             </div>
 
-            <div className="relative h-[300px] sm:h-[360px] w-full overflow-hidden rounded-sm border border-[#1E293B] bg-[#0D1526]">
+            <div className="relative h-[300px] sm:h-[360px] w-full overflow-hidden rounded-sm bg-[#0A0F19]/55">
               <SpecimenErrorBoundary fallback={specimenFallback}>
                 <Suspense fallback={specimenFallback}>
                   <QualitySpecimen3D
@@ -124,7 +128,7 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
                   />
                 </Suspense>
               </SpecimenErrorBoundary>
-              <div className="pointer-events-none absolute left-4 bottom-3 right-4 flex items-center justify-between text-[11px] font-mono text-[#DAC088]/90">
+              <div className="pointer-events-none absolute left-4 bottom-3 right-4 flex items-center justify-between text-[11px] font-mono text-[#E2C799]">
                 <span>{isId ? activeSpecimen.nameId : activeSpecimen.name}</span>
                 <span>{activeSpecimen.gradeLabel}</span>
               </div>
@@ -133,7 +137,7 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
 
           <div className="lg:col-span-5 flex flex-col justify-between">
             <div>
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Select commodity specimen">
+              <div className="flex flex-wrap gap-x-5 gap-y-2" role="tablist" aria-label="Select commodity specimen">
                 {SPECIMEN_DEFINITIONS.map((spec) => {
                   const active = spec.id === activeSpecimen.id;
                   return (
@@ -143,10 +147,8 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
                       role="tab"
                       aria-selected={active}
                       onClick={() => setSelectedId(spec.id)}
-                      className={`rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        active
-                          ? 'bg-[#6B1D2F] text-[#FAF9F6]'
-                          : 'border border-[#E5E2DC] bg-[#FAF9F6] text-[#5A5A60] hover:border-[#6B1D2F]/50 hover:text-[#1C1C1E]'
+                      className={`comovia-link-light py-0.5 text-xs font-semibold tracking-[0.06em] uppercase transition-colors ${
+                        active ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
                       }`}
                     >
                       {isId ? spec.nameId.split(' ')[0] : spec.name.split(' ')[0]}
@@ -155,54 +157,51 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
                 })}
               </div>
 
-              <h3 className="mt-5 font-display text-2xl font-semibold text-[#1C1C1E]">
+              <h3 className="mt-5 font-display text-2xl font-semibold text-[#F8F4EF]">
                 {isId ? activeSpecimen.nameId : activeSpecimen.name}
               </h3>
-              <p className="mt-1 font-mono text-xs font-medium text-[#6B1D2F]">
+              <p className="mt-1 font-mono text-xs font-medium text-[#E2C799]">
                 {activeSpecimen.gradeLabel}
               </p>
 
-              <dl className="mt-5 divide-y divide-[#E5E2DC] border-y border-[#E5E2DC]">
+              <dl className="mt-5 divide-y divide-white/15 border-y border-white/15">
                 {activeSpecimen.layers.map((layer) => (
                   <div key={layer.param} className="py-3">
                     <div className="flex items-baseline justify-between gap-3">
-                      <dt className="text-xs font-semibold text-[#1C1C1E]">{layer.param}</dt>
-                      <dd className="font-mono text-xs font-semibold text-[#6B1D2F] tabular-nums">
+                      <dt className="text-xs font-semibold text-[#F8F4EF]">{layer.param}</dt>
+                      <dd className="font-mono text-xs font-semibold text-[#E2C799] tabular-nums">
                         {layer.value}
                       </dd>
                     </div>
-                    <p className="mt-1 text-xs text-[#5A5A60]">{layer.note}</p>
+                    <p className="mt-1 text-xs text-[#DCD7CE]">{layer.note}</p>
                   </div>
                 ))}
               </dl>
             </div>
 
-            <p className="mt-5 text-[11px] leading-relaxed text-[#5A5A60]">{copy.disclaimer}</p>
+            <p className="mt-5 text-[11px] leading-relaxed text-[#C6C0B6]">{copy.disclaimer}</p>
           </div>
         </div>
 
-        {/* 9 Quality Control Dimensions */}
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* 9 Quality Control Dimensions — Open Translucent Grid */}
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {QUALITY_DIMENSIONS.map((dim, idx) => (
-            <div
-              key={dim.key}
-              className="rounded-sm border border-[#E5E2DC] bg-white p-5 transition-colors hover:border-[#6B1D2F]/45"
-            >
+            <div key={dim.key} className="comovia-cinema-surface rounded-sm p-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold text-[#6B1D2F]">
+                <span className="font-mono text-[11px] font-semibold text-[#E2C799]">
                   0{idx + 1}
                 </span>
-                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#5A5A60]">
+                <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#D6D1C7]">
                   QC
                 </span>
               </div>
-              <h3 className="mt-2 font-display text-xl font-semibold text-[#1C1C1E]">
+              <h3 className="mt-2 font-display text-xl font-semibold text-[#F8F4EF]">
                 {isId ? dim.labelId : dim.label}
               </h3>
-              <p className="mt-1.5 font-mono text-xs text-[#1C1C1E]">
+              <p className="mt-1.5 font-mono text-xs text-[#E2C799]">
                 {isId ? dim.metricFocusId : dim.metricFocus}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-[#5A5A60]">
+              <p className="mt-2 text-xs leading-relaxed text-[#DCD7CE]">
                 {isId ? dim.verificationNoteId : dim.verificationNote}
               </p>
             </div>
@@ -212,3 +211,4 @@ export const QualityExplorer: React.FC<QualityExplorerProps> = ({ copy, isId }) 
     </section>
   );
 };
+

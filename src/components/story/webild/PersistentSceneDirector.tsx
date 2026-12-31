@@ -8,10 +8,15 @@ import {
   type WebildDisplayMode,
   type WebildStageInfo,
 } from './WebildTypes';
+import { OPTIONAL_REALISTIC_3D_ASSETS } from './CinematicAssetConfig';
+import { loadOptionalGlbAsset, type LoadedGlbHandle } from './RealisticAssetLoader';
+
+export type SceneAssetMode = 'procedural_pbr' | 'glb_loaded' | 'cinema_25d';
 
 interface PersistentSceneDirectorProps {
   mode?: WebildDisplayMode;
   onStageChange?: (stage: WebildStageInfo) => void;
+  onAssetModeChange?: (assetMode: SceneAssetMode) => void;
   activeSpecimenIndex?: number;
 }
 
@@ -104,6 +109,7 @@ function createLuxuryDarkWorldTexture(isCompactOrSoftware: boolean): THREE.Canva
 export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = ({
   mode = 'scroll_sync',
   onStageChange,
+  onAssetModeChange,
   activeSpecimenIndex = 0,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -111,6 +117,8 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
   const [isLowQuality, setIsLowQuality] = useState(false);
   const stageCallbackRef = useRef(onStageChange);
   stageCallbackRef.current = onStageChange;
+  const assetModeCallbackRef = useRef(onAssetModeChange);
+  assetModeCallbackRef.current = onAssetModeChange;
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -124,21 +132,24 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
 
     if (mode === 'editorial_2d') {
       setIsLowQuality(true);
+      assetModeCallbackRef.current?.('cinema_25d');
       return;
     }
 
     const caps = assessWebGLCapabilities(window.innerWidth);
     if (!caps.webglSupported || caps.profile === 'LOW') {
       setIsLowQuality(true);
+      assetModeCallbackRef.current?.('cinema_25d');
       return;
     }
 
-    let unmounted = false;
+    setIsLowQuality(false);
+    assetModeCallbackRef.current?.('procedural_pbr');
+
     let width = container.clientWidth || window.innerWidth;
     let height = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0b1220, 0.04);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 70);
     camera.position.set(0, 0.35, 7.8);
@@ -159,6 +170,7 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
+    renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(caps.pixelRatio);
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = false;
@@ -202,33 +214,36 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
     const globeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: worldTex,
-      roughness: 0.7,
-      metalness: 0.18,
-      envMapIntensity: caps.enableEnvReflections ? 0.65 : 0,
+      roughness: 0.72,
+      metalness: 0.16,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      envMapIntensity: caps.enableEnvReflections ? 0.5 : 0,
     });
     const globeMesh = new THREE.Mesh(globeGeo, globeMat);
     globeRoot.add(globeMesh);
 
-    // Atmosphere rings
-    const goldRingGeo = new THREE.TorusGeometry(GLOBE_R + 0.32, 0.009, 8, caps.isSoftwareGl ? 56 : 96);
+    // Subtle Atmosphere rings
+    const goldRingGeo = new THREE.TorusGeometry(GLOBE_R + 0.32, 0.006, 8, caps.isSoftwareGl ? 56 : 96);
     const goldRingMat = new THREE.MeshStandardMaterial({
-      color: 0xc5a25d,
+      color: 0xe2c799,
       metalness: 0.85,
       roughness: 0.25,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.36,
     });
     const goldRing = new THREE.Mesh(goldRingGeo, goldRingMat);
     goldRing.rotation.x = Math.PI / 2 - 0.24;
     globeRoot.add(goldRing);
 
-    const burgundyRingGeo = new THREE.TorusGeometry(GLOBE_R + 0.22, 0.007, 8, caps.isSoftwareGl ? 56 : 96);
+    const burgundyRingGeo = new THREE.TorusGeometry(GLOBE_R + 0.22, 0.005, 8, caps.isSoftwareGl ? 56 : 96);
     const burgundyRingMat = new THREE.MeshStandardMaterial({
-      color: 0x87263c,
+      color: 0x7a243c,
       metalness: 0.6,
       roughness: 0.35,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.34,
     });
     const burgundyRing = new THREE.Mesh(burgundyRingGeo, burgundyRingMat);
     burgundyRing.rotation.y = Math.PI / 5;
@@ -236,13 +251,15 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
     globeRoot.add(burgundyRing);
 
     // Origin Beacons (Muria, Banyumas, Bitung, Makassar)
-    const beaconGeo = new THREE.SphereGeometry(0.05, 14, 14);
+    const beaconGeo = new THREE.SphereGeometry(0.032, 12, 12);
     const beaconMat = new THREE.MeshStandardMaterial({
-      color: 0xdac088,
+      color: 0xe2c799,
       emissive: 0xc5a25d,
-      emissiveIntensity: 0.8,
+      emissiveIntensity: 0.5,
       roughness: 0.2,
       metalness: 0.4,
+      transparent: true,
+      opacity: 0.58,
     });
 
     const originJava = latLonToVec3(-6.96, 110.42, GLOBE_R + 0.02, new THREE.Vector3());
@@ -254,15 +271,15 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
     [originJava, originBanyumas, originSulawesi, originMakassar].forEach((pos, idx) => {
       const b = new THREE.Mesh(beaconGeo, beaconMat);
       b.position.copy(pos);
-      if (idx > 0) b.scale.setScalar(0.85);
+      if (idx > 0) b.scale.setScalar(0.8);
       beaconsGroup.add(b);
 
-      const pulseRingGeo = new THREE.RingGeometry(0.06, 0.08, 24);
+      const pulseRingGeo = new THREE.RingGeometry(0.04, 0.055, 24);
       const pulseRingMat = new THREE.MeshBasicMaterial({
-        color: 0xdac088,
+        color: 0xe2c799,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.7,
+        opacity: 0.32,
       });
       const ringMesh = new THREE.Mesh(pulseRingGeo, pulseRingMat);
       ringMesh.position.copy(pos).multiplyScalar(1.002);
@@ -276,12 +293,12 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
     globeRoot.add(corridorsGroup);
 
     const arcMat = new THREE.MeshBasicMaterial({
-      color: 0xc5a25d,
+      color: 0xe2c799,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.28,
     });
-    const pulseGeo = new THREE.SphereGeometry(0.028, 10, 10);
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfaf9f6 });
+    const pulseGeo = new THREE.SphereGeometry(0.02, 10, 10);
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xf8f4ef, transparent: true, opacity: 0.65 });
 
     interface PulseRunner {
       curve: THREE.QuadraticBezierCurve3;
@@ -379,6 +396,47 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
     const specimenDisposables: Array<{ dispose: () => void }> = [
       specBaseGeo, specBaseMat, beanMat, beanGeo, creaseGeo, creaseMat, caliperRingGeo, caliperRingMat
     ];
+
+    // Optional real .glb asset upgrades (gracefully fall back to procedural PBR when unconfigured)
+    const abortCtrl = new AbortController();
+    let loadedHeroGlb: LoadedGlbHandle | null = null;
+    let loadedSpecimenGlb: LoadedGlbHandle | null = null;
+
+    const heroGlbSlot = OPTIONAL_REALISTIC_3D_ASSETS.find((a) => a.id === 'hero-globe');
+    const specimenGlbSlot = OPTIONAL_REALISTIC_3D_ASSETS.find((a) => a.id === 'specimen-coffee');
+
+    if (heroGlbSlot?.url) {
+      void loadOptionalGlbAsset(heroGlbSlot.url, {
+        targetSize: GLOBE_R * 2.05,
+        signal: abortCtrl.signal,
+      }).then((handle) => {
+        if (!handle || disposed) {
+          handle?.dispose();
+          return;
+        }
+        loadedHeroGlb = handle;
+        globeMesh.visible = false;
+        globeRoot.add(handle.group);
+        assetModeCallbackRef.current?.('glb_loaded');
+      });
+    }
+
+    if (specimenGlbSlot?.url) {
+      void loadOptionalGlbAsset(specimenGlbSlot.url, {
+        targetSize: 1.25,
+        signal: abortCtrl.signal,
+      }).then((handle) => {
+        if (!handle || disposed) {
+          handle?.dispose();
+          return;
+        }
+        loadedSpecimenGlb = handle;
+        bean.visible = false;
+        crease.visible = false;
+        specimenRoot.add(handle.group);
+        assetModeCallbackRef.current?.('glb_loaded');
+      });
+    }
 
     // Mouse Parallax & Orbit State
     let mouseX = 0;
@@ -496,8 +554,10 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
         globeRoot.rotation.x += (interpolated.globeRotX - globeRoot.rotation.x) * dampSpeed;
       }
 
-      globeRoot.scale.setScalar(interpolated.globeScale);
-      burgundyRing.rotation.z += dt * 0.035;
+      const targetGlobeX = isOrbit ? 0 : width >= 1024 ? 1.55 : width >= 640 ? 0.85 : 0;
+      globeRoot.position.x += (targetGlobeX - globeRoot.position.x) * dampSpeed;
+      globeRoot.scale.setScalar(interpolated.globeScale * (width < 640 ? 0.72 : 0.94));
+      burgundyRing.rotation.z += dt * 0.03;
 
       // Specimen Group Animation (Stage 3 Inspection)
       specimenRoot.scale.setScalar(interpolated.specimenScale);
@@ -506,7 +566,7 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
       beanMat.opacity = THREE.MathUtils.lerp(beanMat.opacity, interpolated.specimenOpacity, dampSpeed);
 
       // Trade Corridors Arcs & Pulses
-      arcMat.opacity = THREE.MathUtils.lerp(arcMat.opacity, interpolated.corridorOpacity * 0.45, dampSpeed);
+      arcMat.opacity = THREE.MathUtils.lerp(arcMat.opacity, interpolated.corridorOpacity * 0.25, dampSpeed);
 
       for (let i = 0; i < pulses.length; i++) {
         const p = pulses[i];
@@ -548,12 +608,15 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
 
     return () => {
       disposed = true;
+      abortCtrl.abort();
       document.removeEventListener('visibilitychange', onVisChange);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('mouseup', onPointerUp);
       window.removeEventListener('resize', onResize);
 
+      loadedHeroGlb?.dispose();
+      loadedSpecimenGlb?.dispose();
       globeGeo.dispose();
       globeMat.dispose();
       worldTex.dispose();
@@ -574,24 +637,14 @@ export const PersistentSceneDirector: React.FC<PersistentSceneDirectorProps> = (
   }, [mode]);
 
   if (isLowQuality || mode === 'editorial_2d') {
-    return (
-      <div
-        data-testid="webild-editorial-backdrop"
-        className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-gradient-to-b from-[#0B1220] via-[#070C16] to-[#0B1220] opacity-90 transition-opacity"
-        aria-hidden="true"
-      >
-        {/* Editorial Graticules & Minimal Planetary Halo */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(197,162,93,0.08)_0%,transparent_65%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_60%,rgba(107,29,47,0.09)_0%,transparent_50%)]" />
-      </div>
-    );
+    return null;
   }
 
   return (
     <div
       data-testid="webild-persistent-scene"
-      className={`fixed inset-0 z-0 overflow-hidden transition-opacity duration-700 ${
-        sceneReady ? 'opacity-100' : 'opacity-0'
+      className={`fixed inset-0 z-[1] overflow-hidden transition-opacity duration-700 ${
+        sceneReady ? 'opacity-30 sm:opacity-65' : 'opacity-0'
       } ${mode === 'free_orbit' ? 'pointer-events-auto cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
       aria-hidden="true"
     >

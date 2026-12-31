@@ -30,6 +30,15 @@
   --color-gold-300: #DAC088;
   --color-ivory: #FAF9F6;
   --color-surface: #FFFFFF;
+
+  /* Master Golden Excellent Plan Tokens */
+  --color-burgundy-master: #5A1527;
+  --color-burgundy-light: #7A243C;
+  --color-ivory-warm: #F8F4EF;
+  --color-charcoal-deep: #242126;
+  --color-champagne: #B68A5A;
+  --color-champagne-soft: #E2C799;
+  --color-muted-grey: #68636A;
 }
 
 :root {
@@ -44,8 +53,10 @@
   --border-subtle: #E5E2DC;
   --accent-primary: #6B1D2F;
   --accent-hover: #521422;
+  --accent-primary-hover: #521422;
   --accent-solid: #6B1D2F;
   --accent-on-solid: #FAF9F6;
+  --accent-contrast: #FAF9F6;
   --focus-ring: #9A3D57;
   --ambient-opacity: 0.084;
 }
@@ -63,8 +74,10 @@
   --border-subtle: #363C46;
   --accent-primary: #E0829A;
   --accent-hover: #F0A3B7;
+  --accent-primary-hover: #F0A3B7;
   --accent-solid: #7A1F33;
   --accent-on-solid: #FAF9F6;
+  --accent-contrast: #171214;
   --focus-ring: #E09AAF;
 }
 
@@ -85,8 +98,10 @@
   --border-subtle: #CBD5E1;
   --accent-primary: #1E40AF;
   --accent-hover: #1E3A8A;
+  --accent-primary-hover: #1E3A8A;
   --accent-solid: #1E3A8A;
   --accent-on-solid: #FFFFFF;
+  --accent-contrast: #FFFFFF;
   --focus-ring: #2563EB;
 }
 
@@ -102,8 +117,10 @@
   --border-subtle: #2A3A61;
   --accent-primary: #60A5FA;
   --accent-hover: #93C5FD;
+  --accent-primary-hover: #93C5FD;
   --accent-solid: #2563EB;
   --accent-on-solid: #FFFFFF;
+  --accent-contrast: #0B132B;
   --focus-ring: #60A5FA;
 }
 
@@ -120,8 +137,10 @@
   --border-subtle: #D4D4D8;
   --accent-primary: #9D3B26;
   --accent-hover: #7C2D1D;
+  --accent-primary-hover: #7C2D1D;
   --accent-solid: #9D3B26;
   --accent-on-solid: #FAF9F6;
+  --accent-contrast: #FAF9F6;
   --focus-ring: #C25943;
 }
 
@@ -137,8 +156,10 @@
   --border-subtle: #2A303D;
   --accent-primary: #F08A70;
   --accent-hover: #F7A892;
+  --accent-primary-hover: #F7A892;
   --accent-solid: #9D3B26;
   --accent-on-solid: #FFFFFF;
+  --accent-contrast: #1A0F0C;
   --focus-ring: #F08A70;
 }
 
@@ -155,8 +176,10 @@
   --border-subtle: #DDD5C5;
   --accent-primary: #8C4351;
   --accent-hover: #6E323E;
+  --accent-primary-hover: #6E323E;
   --accent-solid: #7C3A47;
   --accent-on-solid: #FAF8F3;
+  --accent-contrast: #FAF8F3;
   --focus-ring: #9E5462;
 }
 
@@ -172,8 +195,10 @@
   --border-subtle: #3D3732;
   --accent-primary: #E09B8C;
   --accent-hover: #EDB6AA;
+  --accent-primary-hover: #EDB6AA;
   --accent-solid: #7C3A47;
   --accent-on-solid: #FAF8F3;
+  --accent-contrast: #1F1513;
   --focus-ring: #E09B8C;
 }
 
@@ -190,8 +215,10 @@
   --border-subtle: #CBDCE6;
   --accent-primary: #0E7490;
   --accent-hover: #155E75;
+  --accent-primary-hover: #155E75;
   --accent-solid: #0E7490;
   --accent-on-solid: #FFFFFF;
+  --accent-contrast: #FFFFFF;
   --focus-ring: #06B6D4;
 }
 
@@ -207,8 +234,10 @@
   --border-subtle: #243558;
   --accent-primary: #22D3EE;
   --accent-hover: #67E8F9;
+  --accent-primary-hover: #67E8F9;
   --accent-solid: #0E7490;
   --accent-on-solid: #FFFFFF;
+  --accent-contrast: #061A21;
   --focus-ring: #22D3EE;
 }
 
@@ -226,8 +255,10 @@
   --border-subtle: #000000;
   --accent-primary: #000000;
   --accent-hover: #222222;
+  --accent-primary-hover: #222222;
   --accent-solid: #000000;
   --accent-on-solid: #FFFFFF;
+  --accent-contrast: #FFFFFF;
   --focus-ring: #000000;
   --ambient-opacity: 0;
 }
@@ -245,8 +276,10 @@
   --border-subtle: #FFFFFF;
   --accent-primary: #FFFFFF;
   --accent-hover: #E5E5E5;
+  --accent-primary-hover: #E5E5E5;
   --accent-solid: #FFFFFF;
   --accent-on-solid: #000000;
+  --accent-contrast: #000000;
   --focus-ring: #FFFFFF;
   --ambient-opacity: 0;
 }
@@ -550,3 +583,76 @@ textarea:focus-visible {
   outline: 2px solid var(--focus-ring, #6B1D2F);
   outline-offset: 2px;
 }
+
+/* ============================================================================
+   BORDERLESS LINKED-TEXT CONTROLS (MASTER GOLDEN EXCELLENT PLAN)
+   Zero chunky button box borders; hairline underline expands smoothly on hover.
+   ============================================================================ */
+.comovia-link-light,
+.comovia-link-dark,
+.comovia-link-auto {
+  position: relative;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition: color 0.22s ease, opacity 0.22s ease;
+}
+
+.comovia-link-light::after,
+.comovia-link-dark::after,
+.comovia-link-auto::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.comovia-link-light::after {
+  background-color: #E2C799;
+}
+
+.comovia-link-dark::after {
+  background-color: #5A1527;
+}
+
+.comovia-link-auto::after {
+  background-color: var(--accent-primary, #5A1527);
+}
+
+.comovia-link-light:hover::after,
+.comovia-link-light:focus-visible::after,
+.comovia-link-dark:hover::after,
+.comovia-link-dark:focus-visible::after,
+.comovia-link-auto:hover::after,
+.comovia-link-auto:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.comovia-cinema-text {
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.62);
+}
+
+/* Seamless full-bleed cinema stage: force story typography to high-contrast Warm Ivory / Champagne
+   regardless of global public Light/Dark toggle so text never collides with dark film scenes. */
+.comovia-cinema-stage {
+  color: #F8F4EF;
+}
+
+.comovia-cinema-stage :is(h1, h2, h3, h4) {
+  color: #F8F4EF;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+}
+
+.comovia-cinema-stage .comovia-cinema-surface {
+  background-color: rgba(14, 16, 22, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+

@@ -78,8 +78,8 @@ export const ThemeQuickToggle: React.FC<ThemeQuickToggleProps> = ({
 
   const buttonStyle =
     variant === 'dark'
-      ? 'comovia-keep-static border-white/20 bg-white/5 text-[#FAF9F6] hover:bg-white/10'
-      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-warm)]';
+      ? 'comovia-keep-static bg-transparent text-[#F8F4EF] hover:text-[#E2C799]'
+      : 'bg-transparent text-[var(--text-primary)] hover:text-[var(--accent-primary)]';
 
   const statusText =
     scope === 'full' && mode === 'system'
@@ -116,7 +116,7 @@ export const ThemeQuickToggle: React.FC<ThemeQuickToggleProps> = ({
             ? `Tema aktif: ${resolvedTheme === 'dark' ? 'Gelap' : 'Terang'}. Klik untuk berganti cepat.`
             : `Active theme: ${resolvedTheme === 'dark' ? 'Dark' : 'Light'}. Click to toggle.`
         }
-        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-l-sm border px-2.5 text-xs font-medium transition-colors ${buttonStyle}`}
+        className={`inline-flex h-9 items-center justify-center gap-1.5 px-1.5 text-xs font-medium transition-colors ${buttonStyle}`}
       >
         {resolvedTheme === 'dark' ? (
           <Moon className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -154,9 +154,9 @@ export const ThemeQuickToggle: React.FC<ThemeQuickToggleProps> = ({
             ? 'Pilih Tampilan Terang / Gelap'
             : 'Select Light / Dark Display'
         }
-        className={`inline-flex h-9 w-7 items-center justify-center rounded-r-sm border-y border-r -ml-[1px] text-xs transition-colors ${buttonStyle}`}
+        className={`inline-flex h-9 w-5 items-center justify-center text-xs transition-colors ${buttonStyle}`}
       >
-        <ChevronDown className={`h-3 w-3 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-3 w-3 opacity-70 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Transparent Ambient Dropdown Popover */}

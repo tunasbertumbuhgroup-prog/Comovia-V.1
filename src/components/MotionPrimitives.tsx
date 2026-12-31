@@ -69,3 +69,71 @@ export const ScrollReveal: React.FC<RevealProps> = ({
     </motion.div>
   );
 };
+
+interface StaggeredTextRevealProps {
+  text: string;
+  as?: 'h1' | 'h2' | 'h3' | 'p' | 'span';
+  trigger?: 'mount' | 'view';
+  delay?: number;
+  stagger?: number;
+  distance?: number;
+  className?: string;
+  wordClassName?: string;
+}
+
+/**
+ * StaggeredTextReveal: Words emerge one by one ("text timbul 1 persatu") using
+ * compositor-only opacity + transform. Degrades immediately to crisp static text
+ * when OS prefers-reduced-motion is enabled.
+ */
+export const StaggeredTextReveal: React.FC<StaggeredTextRevealProps> = ({
+  text,
+  as = 'h2',
+  trigger = 'view',
+  delay = 0,
+  stagger = 0.045,
+  distance = 14,
+  className = '',
+  wordClassName = '',
+}) => {
+  const reduced = useReducedMotion();
+  const Tag = as;
+
+  if (reduced) {
+    return <Tag className={className}>{text}</Tag>;
+  }
+
+  const words = text.split(/\s+/).filter(Boolean);
+
+  return (
+    <Tag className={className} aria-label={text}>
+      {words.map((word, idx) => (
+        <span
+          key={`${idx}-${word}`}
+          className="inline-block overflow-hidden align-bottom"
+          aria-hidden="true"
+        >
+          <motion.span
+            className={`inline-block ${wordClassName}`}
+            initial={{ opacity: 0, y: distance }}
+            {...(trigger === 'mount'
+              ? { animate: { opacity: 1, y: 0 } }
+              : {
+                  whileInView: { opacity: 1, y: 0 },
+                  viewport: { once: true, amount: 0.25 },
+                })}
+            transition={{
+              duration: 0.56,
+              delay: delay + idx * stagger,
+              ease: EDITORIAL_EASE,
+            }}
+          >
+            {word}
+          </motion.span>
+          {idx < words.length - 1 && <span>&nbsp;</span>}
+        </span>
+      ))}
+    </Tag>
+  );
+};
+

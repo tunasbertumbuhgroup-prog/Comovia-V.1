@@ -27,6 +27,13 @@ import { TrustChapter } from '../components/story/TrustChapter';
 import { GrowthRoadmap } from '../components/story/GrowthRoadmap';
 import { InquirySection } from '../components/story/InquirySection';
 import { WebildDirectorHUD } from '../components/story/webild/WebildDirectorHUD';
+import { FullBleedCinemaLayer } from '../components/story/webild/FullBleedCinemaLayer';
+import {
+  CINEMATIC_SCENE_STOPS,
+  type CinematicSceneStop,
+} from '../components/story/webild/CinematicAssetConfig';
+import { SilentVoiceNarrator } from '../components/story/SilentVoiceNarrator';
+import type { SceneAssetMode } from '../components/story/webild/PersistentSceneDirector';
 
 const LazyPersistentSceneDirector = React.lazy(
   () => import('../components/story/webild/PersistentSceneDirector')
@@ -37,7 +44,7 @@ import {
   type WebildStageInfo,
 } from '../components/story/webild/WebildTypes';
 import { AiConciergeDrawer } from '../components/story/AiConciergeDrawer';
-import { Bot, Sparkles } from 'lucide-react';
+import { Bot } from 'lucide-react';
 
 interface HomePageProps {
   commodities: CommoditySpec[];
@@ -78,19 +85,36 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [selectedCommodity, setSelectedCommodity] = useState<CommoditySpec | null>(null);
   const [currentStage, setCurrentStage] = useState<WebildStageInfo>(WEBILD_STAGES[0]);
   const [webildMode, setWebildMode] = useState<WebildDisplayMode>('scroll_sync');
+  const [assetMode, setAssetMode] = useState<SceneAssetMode>('procedural_pbr');
+  const [activeCinemaStop, setActiveCinemaStop] = useState<CinematicSceneStop>(
+    CINEMATIC_SCENE_STOPS[0]
+  );
   const [conciergeOpen, setConciergeOpen] = useState(false);
 
   useRouteSeo(story.seo.title, story.seo.description, '/');
 
   return (
-    <div className="relative min-h-screen text-[#1C1C1E]">
-      {/* Persistent Webild 3D Scene Director in Background */}
+    <div className="relative min-h-screen bg-[#0A0C12] text-[#F8F4EF]">
+      {/* Seamless Full-Bleed 8-Act Cinema Photography with 2.5D Depth Parallax */}
+      <FullBleedCinemaLayer
+        parallaxEnabled={webildMode !== 'editorial_2d'}
+        onActiveStopChange={(stop) => setActiveCinemaStop(stop)}
+      />
+
+      {/* Transparent WebGL PBR / Optional .glb 3D Overlay */}
       <React.Suspense fallback={null}>
         <LazyPersistentSceneDirector
           mode={webildMode}
           onStageChange={(stage) => setCurrentStage(stage)}
+          onAssetModeChange={(next) => setAssetMode(next)}
         />
       </React.Suspense>
+
+      {/* Soft Editorial Contrast Scrim Between Background Cinema/3D and Foreground Copy */}
+      <div
+        className="pointer-events-none fixed inset-0 z-[2] bg-gradient-to-r from-[#0A0C12]/72 via-[#0A0C12]/36 to-[#0A0C12]/16"
+        aria-hidden="true"
+      />
 
       <StoryNavigation
         chapters={story.chapters}
@@ -98,8 +122,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         progressLabel={story.chrome.scrollProgressLabel}
       />
 
-      {/* Main Content Sections Overlaying 3D Scene */}
-      <div className="relative z-10">
+      {/* Seamless Full-Screen Story Chapters Overlaying Continuous Cinema */}
+      <div className="comovia-cinema-stage relative z-10">
         {/* Chapter 01 — The Opening */}
         <HeroExperience copy={story.ch01} />
 
@@ -152,35 +176,27 @@ export const HomePage: React.FC<HomePageProps> = ({
         />
       </div>
 
-      {/* Floating 3D Director HUD (Bottom Right) */}
+      {/* Floating Borderless 3D Director Trigger (Bottom Right) */}
       <WebildDirectorHUD
         currentStage={currentStage}
         mode={webildMode}
+        assetMode={assetMode}
         onModeChange={(m) => setWebildMode(m)}
         onSelectStage={(s) => setCurrentStage(s)}
         isId={isId}
       />
 
-      {/* Floating AI Trade Concierge Launcher (Bottom Left) */}
-      <div className="fixed bottom-4 left-3 z-40 sm:bottom-6 sm:left-6">
+      {/* Silent-first Voice Narrator + Borderless AI Concierge Link (Bottom Left) */}
+      <div className="pointer-events-none fixed bottom-4 left-3 z-40 flex flex-col items-start gap-1.5 sm:bottom-6 sm:left-6 sm:flex-row sm:items-center sm:gap-5 comovia-cinema-text">
+        <SilentVoiceNarrator activeStop={activeCinemaStop} isId={isId} />
         <button
           type="button"
           onClick={() => setConciergeOpen(true)}
-          className="group inline-flex h-10 items-center gap-2 rounded-sm border border-[#C5A25D]/40 bg-[#0B1220]/90 px-2.5 sm:h-auto sm:gap-2.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#FAF9F6] shadow-xl backdrop-blur-md transition-all hover:border-[#DAC088] hover:bg-[#6B1D2F]"
+          className="comovia-link-light pointer-events-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-[#E2C799] hover:text-[#F8F4EF]"
           aria-label={isId ? 'Buka AI Trade Concierge' : 'Open AI Trade Concierge'}
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-sm bg-[#6B1D2F] text-white group-hover:bg-[#87263C]">
-            <Bot className="h-3.5 w-3.5" />
-          </div>
-          <div className="flex flex-col text-left">
-            <span className="text-[11px] font-semibold text-[#FAF9F6] whitespace-nowrap">
-              AI Concierge
-            </span>
-            <span className="hidden sm:flex text-[9px] font-mono text-[#DAC088] items-center gap-1 whitespace-nowrap">
-              <Sparkles className="h-2 w-2" />
-              {isId ? 'Konsultasi Perdagangan' : 'Trade Desk'}
-            </span>
-          </div>
+          <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="whitespace-nowrap">AI Concierge</span>
         </button>
       </div>
 
@@ -201,3 +217,4 @@ export const HomePage: React.FC<HomePageProps> = ({
     </div>
   );
 };
+

@@ -5,10 +5,12 @@ import {
   type WebildDisplayMode,
   type WebildStageInfo,
 } from './WebildTypes';
+import type { SceneAssetMode } from './PersistentSceneDirector';
 
 interface WebildDirectorHUDProps {
   currentStage: WebildStageInfo;
   mode: WebildDisplayMode;
+  assetMode?: SceneAssetMode;
   onModeChange: (mode: WebildDisplayMode) => void;
   onSelectStage: (stage: WebildStageInfo) => void;
   isId?: boolean;
@@ -17,6 +19,7 @@ interface WebildDirectorHUDProps {
 export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
   currentStage,
   mode,
+  assetMode = 'procedural_pbr',
   onModeChange,
   onSelectStage,
   isId = false,
@@ -30,60 +33,72 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
     window.scrollTo({ top: targetY, behavior: 'smooth' });
   };
 
+  const engineLabel =
+    mode === 'editorial_2d' || assetMode === 'cinema_25d'
+      ? '2.5D Cinema'
+      : assetMode === 'glb_loaded'
+      ? 'GLB Active'
+      : 'WebGL PBR · 2.5D';
+
   return (
     <aside
       aria-label="3D Experience Director Controls"
       className="fixed bottom-4 right-3 z-40 max-w-[calc(100vw-1.5rem)] select-none sm:bottom-6 sm:right-6"
     >
-      <div className="overflow-hidden rounded-sm border border-[#C5A25D]/30 bg-[#0B1220]/90 text-[#FAF9F6] shadow-2xl backdrop-blur-md">
-        {/* Header Bar */}
+      <div
+        className={
+          collapsed
+            ? 'text-[#F8F4EF]'
+            : 'overflow-hidden rounded-sm bg-[#0B1018]/78 text-[#F8F4EF] shadow-2xl backdrop-blur-xl'
+        }
+      >
+        {/* Borderless Trigger Header */}
         <div
-          className={`flex items-center justify-between gap-2.5 px-3 py-2 ${
-            collapsed ? '' : 'border-b border-white/10'
+          className={`flex items-center justify-end gap-2.5 ${
+            collapsed ? 'px-1 py-1' : 'border-b border-white/10 px-3.5 py-2.5 justify-between'
           }`}
         >
-          <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-[#DAC088] shadow-[0_0_8px_#DAC088]" />
-            <span className="font-mono text-[10px] tracking-widest uppercase text-[#DAC088]">
-              <span className="hidden sm:inline">COMOVIA </span>3D DIRECTOR
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="hidden sm:inline font-mono text-[10px] text-[#A1A1AA]">
+          <button
+            type="button"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? 'Expand 3D Director' : 'Collapse 3D Director'}
+            aria-expanded={!collapsed}
+            className="comovia-link-light inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[#E2C799] comovia-cinema-text"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#E2C799] shadow-[0_0_8px_#E2C799]" />
+            <span>
+              <span className="hidden sm:inline">3D · </span>
               ACT 0{currentStage.index}/05
             </span>
-            <button
-              type="button"
-              onClick={() => setCollapsed(!collapsed)}
-              aria-label={collapsed ? 'Expand 3D Director' : 'Collapse 3D Director'}
-              aria-expanded={!collapsed}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-[#A1A1AA] hover:bg-white/10 hover:text-white transition-colors"
-            >
-              {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            </button>
-          </div>
+            {collapsed ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
+
+          {!collapsed && (
+            <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[#D6D1C7]/85">
+              {engineLabel}
+            </span>
+          )}
         </div>
 
         {!collapsed && (
-          <div className="p-3 sm:p-3.5">
+          <div className="p-3.5 w-[272px] sm:w-[300px]">
             {/* Active Stage Heading & Coordinates */}
             <div className="mb-3 border-b border-white/10 pb-2.5">
-              <p className="font-display text-sm font-semibold text-[#FAF9F6] tracking-tight">
+              <p className="font-display text-base font-medium text-[#F8F4EF] tracking-tight">
                 {isId ? currentStage.titleId : currentStage.titleEn}
               </p>
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono text-[#DAC088]">
-                <Compass className="h-3 w-3 shrink-0 text-[#DAC088]" aria-hidden="true" />
+              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-mono text-[#E2C799]">
+                <Compass className="h-3 w-3 shrink-0 text-[#E2C799]" aria-hidden="true" />
                 <span className="truncate">{currentStage.pose.coordinates}</span>
               </div>
             </div>
 
-            {/* 5-Stage Step Indicators */}
-            <div className="mb-3">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-[#A1A1AA]">
+            {/* 5-Stage Borderless Linked Step Indicators */}
+            <div className="mb-3.5">
+              <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#D6D1C7]/75">
                 {isId ? 'Navigasi Babak' : 'Cinematic Chapters'}
               </span>
-              <div className="mt-1.5 grid grid-cols-5 gap-1" role="tablist">
+              <div className="mt-2 flex items-center justify-between gap-2" role="tablist">
                 {WEBILD_STAGES.map((stage) => {
                   const isActive = currentStage.index === stage.index;
                   return (
@@ -94,16 +109,14 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
                       aria-selected={isActive}
                       onClick={() => scrollToStage(stage)}
                       title={isId ? stage.titleId : stage.titleEn}
-                      className={`group flex flex-col items-center justify-center rounded-sm py-1.5 transition-colors ${
-                        isActive
-                          ? 'bg-[#6B1D2F] text-[#FAF9F6] font-semibold ring-1 ring-[#DAC088]/60'
-                          : 'bg-white/[0.04] text-[#A1A1AA] hover:bg-white/10 hover:text-white'
+                      className={`comovia-link-light flex flex-col items-center py-1 font-mono text-[11px] transition-colors ${
+                        isActive ? 'text-[#E2C799] font-semibold' : 'text-[#D6D1C7]/75 hover:text-[#F8F4EF]'
                       }`}
                     >
-                      <span className="font-mono text-[10px]">0{stage.index}</span>
+                      <span>0{stage.index}</span>
                       <span
-                        className={`mt-0.5 h-1 w-3 rounded-full transition-colors ${
-                          isActive ? 'bg-[#DAC088]' : 'bg-white/20 group-hover:bg-white/40'
+                        className={`mt-1 h-[2px] w-4 transition-all ${
+                          isActive ? 'bg-[#E2C799]' : 'bg-white/20'
                         }`}
                       />
                     </button>
@@ -112,49 +125,43 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
               </div>
             </div>
 
-            {/* Mode Selector Buttons */}
+            {/* Borderless Mode Links */}
             <div>
-              <span className="text-[10px] font-medium uppercase tracking-wider text-[#A1A1AA]">
+              <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#D6D1C7]/75">
                 {isId ? 'Mode Tampilan' : 'Viewport Mode'}
               </span>
-              <div className="mt-1.5 flex gap-1">
+              <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
                 <button
                   type="button"
                   onClick={() => onModeChange('scroll_sync')}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                    mode === 'scroll_sync'
-                      ? 'bg-[#6B1D2F] text-[#FAF9F6]'
-                      : 'border border-white/10 bg-white/[0.04] text-[#CBD5E1] hover:bg-white/10'
+                  className={`comovia-link-light inline-flex items-center gap-1 font-medium ${
+                    mode === 'scroll_sync' ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
                   }`}
                 >
                   <Eye className="h-3 w-3" aria-hidden="true" />
-                  <span>{isId ? 'Scrollytelling' : 'Scroll Sync'}</span>
+                  <span>{isId ? 'Scroll' : 'Scroll'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onModeChange('free_orbit')}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                    mode === 'free_orbit'
-                      ? 'bg-[#6B1D2F] text-[#FAF9F6]'
-                      : 'border border-white/10 bg-white/[0.04] text-[#CBD5E1] hover:bg-white/10'
+                  className={`comovia-link-light inline-flex items-center gap-1 font-medium ${
+                    mode === 'free_orbit' ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
                   }`}
                 >
                   <Move3d className="h-3 w-3" aria-hidden="true" />
-                  <span>{isId ? 'Orbit Bebas' : 'Free 3D'}</span>
+                  <span>{isId ? 'Orbit' : 'Orbit'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onModeChange('editorial_2d')}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                    mode === 'editorial_2d'
-                      ? 'bg-[#6B1D2F] text-[#FAF9F6]'
-                      : 'border border-white/10 bg-white/[0.04] text-[#CBD5E1] hover:bg-white/10'
+                  className={`comovia-link-light inline-flex items-center gap-1 font-medium ${
+                    mode === 'editorial_2d' ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
                   }`}
                 >
                   <Layers className="h-3 w-3" aria-hidden="true" />
-                  <span>{isId ? 'Editorial 2D' : '2D Pure'}</span>
+                  <span>{isId ? '2.5D' : '2.5D'}</span>
                 </button>
               </div>
             </div>
@@ -164,3 +171,4 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
     </aside>
   );
 };
+
