@@ -24,6 +24,7 @@ import {
   FileCheck2,
   Network,
   KeyRound,
+  Paintbrush,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeContext';
 import type {
@@ -127,9 +128,18 @@ const IdentityGovernanceView = React.lazy(() =>
     default: m.IdentityGovernanceView,
   }))
 );
+const SiteCustomizerView = React.lazy(() =>
+  import('./SiteCustomizerView').then((m) => ({
+    default: m.SiteCustomizerView,
+  }))
+);
 import type { InternalHubTab } from './PartnerHubInternalConsoleView';
 import type { PartnerHubStateSnapshot } from '../../utils/partnerHub/partnerHubSeed';
-import type { SupplierApplicationStatus } from '../../types/partnerHub';
+import type {
+  DocumentCategoryGroup,
+  PartnerDocumentRecord,
+  SupplierApplicationStatus,
+} from '../../types/partnerHub';
 import type {
   DirectWorkbookConfig,
   SavedAppsScriptConfig,
@@ -154,6 +164,7 @@ export type WorkspaceTab =
   | 'integrations'
   | 'connectorCenter'
   | 'identityGovernance'
+  | 'siteCustomizer'
   | 'partnerHub'
   | 'dataLayer';
 
@@ -226,6 +237,15 @@ interface Props {
     item: Omit<PublishedCatalogItem, 'recordId' | 'orgId' | 'createdAt' | 'updatedAt'>
   ) => void;
   onUpdateCatalogStock: (recordId: string, stockStatus: StockStatus) => void;
+  onUpdateCatalogItem?: (
+    recordId: string,
+    patch: Partial<
+      Pick<
+        PublishedCatalogItem,
+        'name' | 'summary' | 'imageUrl' | 'videoUrl' | 'pdfAssetUrl' | 'mediaFiles'
+      >
+    >
+  ) => void;
   onToggleCatalogPublish: (recordId: string) => void;
   onDeleteCatalogItem: (recordId: string) => void;
   onSaveConnectedApp: (appId: string, endpointOrUrl: string, enabled: boolean) => void;
@@ -247,6 +267,37 @@ interface Props {
   }) => void;
   onApproveHubCatalogueProduct?: (productId: string, publishToPublic: boolean) => void;
   onGenerateHubAgreementDraft?: (orgId: string) => void;
+  onCreateHubDocument?: (payload: {
+    organizationId: string;
+    categoryGroup: DocumentCategoryGroup;
+    documentType: string;
+    fileName: string;
+    documentNumber?: string;
+    documentUrl?: string;
+    notes?: string;
+    visibleToPartner: boolean;
+    lockedByInternal: boolean;
+    isAgreementOrCooperation: boolean;
+  }) => void;
+  onUpdateHubDocument?: (
+    docId: string,
+    patch: Partial<
+      Pick<
+        PartnerDocumentRecord,
+        | 'fileName'
+        | 'documentType'
+        | 'documentNumber'
+        | 'documentUrl'
+        | 'notes'
+        | 'reviewerNote'
+        | 'lockedByInternal'
+        | 'visibleToPartner'
+        | 'isAgreementOrCooperation'
+        | 'categoryGroup'
+      >
+    >
+  ) => void;
+  onDeleteHubDocument?: (docId: string) => void;
 }
 
 export const WorkspaceShell: React.FC<Props> = (props) => {
@@ -342,6 +393,11 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
     {
       groupLabel: '10 · Integration & System',
       items: [
+        {
+          id: 'siteCustomizer',
+          label: activeLanguage.baseCode === 'id' ? 'Kustomisasi Web' : 'Website Customizer',
+          icon: <Paintbrush className="h-4 w-4" />,
+        },
         { id: 'connectorCenter', label: 'Connector Registry', icon: <Network className="h-4 w-4" /> },
         { id: 'identityGovernance', label: 'Identity & RBAC', icon: <KeyRound className="h-4 w-4" /> },
         { id: 'integrations', label: wt.nav.integrations, icon: <Link2 className="h-4 w-4" /> },
@@ -357,9 +413,9 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors">
-      {/* Desktop Deep Navy Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-[#0B1220] text-[#F8F8F6] lg:flex comovia-keep-static">
+    <div className="flex min-h-screen comovia-workspace-ambient text-[var(--text-primary)] transition-colors">
+      {/* Desktop Deep Sapphire Ambient Glass Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col comovia-sidebar-sapphire text-[#F8F8F6] lg:flex comovia-keep-static">
         <div className="flex h-[72px] items-center border-b border-white/10 px-5">
           <button
             type="button"
@@ -453,7 +509,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
       {/* Mobile Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 bg-[#0B1220] text-[#F8F8F6] flex flex-col comovia-keep-static">
+          <div className="w-72 comovia-sidebar-sapphire text-[#F8F8F6] flex flex-col comovia-keep-static">
             <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4">
               <ComoviaHeaderBrand showSubtitle={false} surface="dark" />
               <button
@@ -528,7 +584,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[var(--border-subtle)] comovia-workspace-header-glass px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -621,6 +677,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
               items={props.catalogItems}
               onPublishItem={props.onPublishCatalogItem}
               onUpdateItemStock={props.onUpdateCatalogStock}
+              onUpdateItem={props.onUpdateCatalogItem}
               onTogglePublish={props.onToggleCatalogPublish}
               onDeleteItem={props.onDeleteCatalogItem}
             />
@@ -708,6 +765,9 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
           {props.activeTab === 'documentsCenter' && (
             <DocumentIntelligenceCenterView
               partnerDocuments={props.hubState?.documents ?? []}
+              onCreateDocument={props.onCreateHubDocument}
+              onUpdateDocument={props.onUpdateHubDocument}
+              onDeleteDocument={props.onDeleteHubDocument}
             />
           )}
           {props.activeTab === 'multiAiGovernance' && <MultiAiGovernanceView />}
@@ -715,6 +775,7 @@ export const WorkspaceShell: React.FC<Props> = (props) => {
           {props.activeTab === 'identityGovernance' && (
             <IdentityGovernanceView currentEmail={props.currentUser?.email} />
           )}
+          {props.activeTab === 'siteCustomizer' && <SiteCustomizerView />}
           {props.activeTab === 'dataLayer' && (
             <DataLayerView
               activeAdapter={props.activeAdapter}

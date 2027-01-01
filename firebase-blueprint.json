@@ -74,6 +74,49 @@
         }
       },
       "required": ["ownerId", "title", "content", "category", "createdAt", "updatedAt"]
+    },
+    "SiteConfigPublic": {
+      "title": "SiteConfigPublic",
+      "description": "Public landing page visual customization managed exclusively by verified admins.",
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "object",
+          "description": "Optional hero headline/subheadline/CTA text overrides."
+        },
+        "cinemaImages": {
+          "type": "object",
+          "description": "Safe backdrop image URLs keyed by cinema act ID."
+        },
+        "brandAccentHex": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7,
+          "description": "Primary brand accent hex color."
+        },
+        "defaultPublicTheme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Default public theme polarity."
+        },
+        "autoLazyScrollEnabled": {
+          "type": "boolean",
+          "description": "Whether landing page starts with smooth auto lazy-scroll."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254,
+          "description": "Email or UID of the verified admin who saved the config."
+        }
+      },
+      "required": ["hero", "cinemaImages", "brandAccentHex", "defaultPublicTheme", "autoLazyScrollEnabled", "updatedAt", "updatedBy"]
     }
   },
   "firestore": {
@@ -84,6 +127,10 @@
     "/users/{userId}/notes/{noteId}": {
       "schema": { "$ref": "#/entities/WorkspaceNote" },
       "description": "Cloud-synced private workspace notes owned by {userId}."
+    },
+    "/siteConfig/public": {
+      "schema": { "$ref": "#/entities/SiteConfigPublic" },
+      "description": "Publicly readable landing page customization writable only by verified admins."
     }
   }
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Volume2, VolumeX, Pause, Play, Captions } from 'lucide-react';
+import { Volume2, VolumeX, Pause, Play, Captions, RotateCw } from 'lucide-react';
 import type { CinematicSceneStop } from './webild/CinematicAssetConfig';
 
 interface SilentVoiceNarratorProps {
@@ -8,17 +8,19 @@ interface SilentVoiceNarratorProps {
 }
 
 /**
- * Silent-first, Voice-led Narration Control (Master Golden Excellent Plan §18-19):
+ * Silent-first, Voice-led Narration Control decoupled from scroll:
  * - Audio defaults strictly OFF.
  * - Zero background music.
  * - Voice narration starts ONLY after explicit user click.
- * - Clean captions / transcript toggle always available.
+ * - Scrolling manually does NOT cancel active voice narration; users control Pause/Stop
+ *   independently, or click "Sync Act" to switch narration to the currently visible act.
  */
 export const SilentVoiceNarrator: React.FC<SilentVoiceNarratorProps> = ({
   activeStop,
   isId,
 }) => {
   const [speaking, setSpeaking] = useState(false);
+  const [speakingStopId, setSpeakingStopId] = useState<string | null>(null);
   const [showCaption, setShowCaption] = useState(false);
   const [supported, setSupported] = useState(false);
 
@@ -31,41 +33,49 @@ export const SilentVoiceNarrator: React.FC<SilentVoiceNarratorProps> = ({
     };
   }, []);
 
-  // Stop active voice cleanly whenever chapter changes so voices never overlap
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window && speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStop.id]);
-
   const captionText = isId ? activeStop.narrationId : activeStop.narrationEn;
+
+  const speakStop = (stop: CinematicSceneStop) => {
+    if (!supported) {
+      setShowCaption(true);
+      return;
+    }
+    const text = isId ? stop.narrationId : stop.narrationEn;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = isId ? 'id-ID' : 'en-US';
+    utterance.rate = 0.96;
+    utterance.pitch = 1.0;
+    utterance.volume = 0.85;
+    utterance.onend = () => {
+      setSpeaking(false);
+      setSpeakingStopId(null);
+    };
+    utterance.onerror = () => {
+      setSpeaking(false);
+      setSpeakingStopId(null);
+    };
+    setShowCaption(true);
+    setSpeaking(true);
+    setSpeakingStopId(stop.id);
+    window.speechSynthesis.speak(utterance);
+  };
 
   const handleToggleSpeech = () => {
     if (!supported) {
       setShowCaption((v) => !v);
       return;
     }
-
     if (speaking) {
       window.speechSynthesis.cancel();
       setSpeaking(false);
+      setSpeakingStopId(null);
       return;
     }
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(captionText);
-    utterance.lang = isId ? 'id-ID' : 'en-US';
-    utterance.rate = 0.96;
-    utterance.pitch = 1.0;
-    utterance.volume = 0.85;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    setShowCaption(true);
-    setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    speakStop(activeStop);
   };
+
+  const outOfSync = speaking && speakingStopId !== null && speakingStopId !== activeStop.id;
 
   return (
     <div className="pointer-events-auto flex flex-col items-start gap-2">
@@ -98,7 +108,7 @@ export const SilentVoiceNarrator: React.FC<SilentVoiceNarratorProps> = ({
           ) : (
             <VolumeX className="h-3.5 w-3.5 text-[#E2C799]" aria-hidden="true" />
           )}
-          <span className="tracking-wide">
+          <span className="tracking-wide whitespace-nowrap">
             {speaking
               ? isId
                 ? 'Hentikan Narasi'
@@ -108,6 +118,18 @@ export const SilentVoiceNarrator: React.FC<SilentVoiceNarratorProps> = ({
               : 'Listen to Welcome'}
           </span>
         </button>
+
+        {outOfSync && (
+          <button
+            type="button"
+            data-testid="voice-sync-act"
+            onClick={() => speakStop(activeStop)}
+            className="comovia-link-light inline-flex items-center gap-1 text-[#E2C799] hover:text-[#F8F4EF]"
+          >
+            <RotateCw className="h-3 w-3" aria-hidden="true" />
+            <span className="whitespace-nowrap">{isId ? 'Babak Ini' : 'Sync Act'}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -121,7 +143,7 @@ export const SilentVoiceNarrator: React.FC<SilentVoiceNarratorProps> = ({
         </button>
 
         {speaking && (
-          <Volume2 className="h-3 w-3 animate-pulse text-[#E2C799]" aria-hidden="true" />
+          <Volume2 className="h-3 w-3 text-[#E2C799]" aria-hidden="true" />
         )}
       </div>
     </div>

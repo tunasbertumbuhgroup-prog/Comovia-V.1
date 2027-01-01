@@ -288,6 +288,8 @@ export interface PublishedCatalogItem {
   publishedToPublic: boolean;
   imageUrl?: string;
   pdfAssetUrl?: string;
+  videoUrl?: string;
+  mediaFiles?: CatalogMediaFile[];
   assetKind: 'image_compressed' | 'svg_vector_optimized' | 'pdf_vector_preserved' | 'seeded';
   assetFileName?: string;
   compressionNote?: string;
@@ -296,6 +298,14 @@ export interface PublishedCatalogItem {
   linkedCommodityId?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CatalogMediaFile {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  sizeLabel: string;
 }
 
 export type ContactType = 'buyer' | 'supplier' | 'external_partner';

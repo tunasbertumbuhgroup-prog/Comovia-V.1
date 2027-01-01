@@ -180,6 +180,78 @@ export const IntegrationsHubView: React.FC<Props> = ({
               </button>
             )}
           </div>
+
+          {/* Internal Auto-Integrated Channels: Google Workspace + WhatsApp Business + Telegram */}
+          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#0E1525]/10 pt-4 sm:grid-cols-3">
+            <div className="rounded-sm border border-[#0E1525]/10 bg-[#FAF9F6] p-3 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#0B1220]">Google Workspace</span>
+                <span className="rounded-sm border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800 whitespace-nowrap">
+                  External Linked
+                </span>
+              </div>
+              <p className="text-[11px] text-[#475569]">
+                {activeLanguage.baseCode === 'id'
+                  ? 'Gmail, Drive, Sheets, Docs & Calendar mengikuti sesi akun Google aktif Anda.'
+                  : 'Gmail, Drive, Sheets, Docs & Calendar follow your active Google account session.'}
+              </p>
+              {onOpenGoogleSuite && (
+                <button
+                  type="button"
+                  onClick={() => onOpenGoogleSuite('gmail')}
+                  className="text-[11px] font-semibold text-[#7A1F33] underline underline-offset-4 hover:text-[#932A41]"
+                >
+                  {activeLanguage.baseCode === 'id' ? 'Buka Suite Google →' : 'Open Google Suite →'}
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-sm border border-[#0E1525]/10 bg-[#FAF9F6] p-3 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#0B1220]">WhatsApp Business</span>
+                <span className="rounded-sm border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 whitespace-nowrap">
+                  Available for Setup
+                </span>
+              </div>
+              <p className="text-[11px] text-[#475569]">
+                {activeLanguage.baseCode === 'id'
+                  ? 'API server belum dikonfigurasi (WHATSAPP_BUSINESS_API_TOKEN). Tautan manual tetap tersedia.'
+                  : 'Server API not configured yet (WHATSAPP_BUSINESS_API_TOKEN). Manual link fallback available.'}
+              </p>
+              <a
+                href="https://business.whatsapp.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1F33] underline underline-offset-4"
+              >
+                <span>{activeLanguage.baseCode === 'id' ? 'Portal Setup Meta' : 'Meta Setup Portal'}</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+
+            <div className="rounded-sm border border-[#0E1525]/10 bg-[#FAF9F6] p-3 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#0B1220]">Telegram Bot / Channel</span>
+                <span className="rounded-sm border border-[#0E1525]/15 bg-[#F1F2F4] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569] whitespace-nowrap">
+                  Not Configured
+                </span>
+              </div>
+              <p className="text-[11px] text-[#475569]">
+                {activeLanguage.baseCode === 'id'
+                  ? 'Notifikasi internal & alert RFQ siap disambungkan setelah TELEGRAM_BOT_TOKEN diset di server.'
+                  : 'Internal alerts & RFQ pings ready once TELEGRAM_BOT_TOKEN is configured server-side.'}
+              </p>
+              <a
+                href="https://core.telegram.org/bots"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A1F33] underline underline-offset-4"
+              >
+                <span>{activeLanguage.baseCode === 'id' ? 'Panduan Bot API' : 'Bot API Docs'}</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
         </section>
       )}
 

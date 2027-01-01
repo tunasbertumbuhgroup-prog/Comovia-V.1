@@ -63,12 +63,35 @@ service cloud.firestore {
         && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['hero', 'cinemaImages', 'brandAccentHex', 'defaultPublicTheme', 'autoLazyScrollEnabled', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['hero', 'cinemaImages', 'brandAccentHex', 'defaultPublicTheme', 'autoLazyScrollEnabled', 'updatedAt', 'updatedBy'])
+        && data.hero is map && data.hero.keys().size() <= 12
+        && data.cinemaImages is map && data.cinemaImages.keys().size() <= 20
+        && data.brandAccentHex is string && data.brandAccentHex.matches('^#[0-9a-fA-F]{6}$')
+        && data.defaultPublicTheme is string && data.defaultPublicTheme in ['dark', 'light']
+        && data.autoLazyScrollEnabled is bool
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 254;
+    }
+
     // =========================================================================
     // ADMIN REGISTRY (Read-only self-check; no client self-elevation)
     // =========================================================================
     match /admins/{adminUid} {
       allow get: if isVerified() && isValidId(adminUid) && request.auth.uid == adminUid;
       allow list, create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // PUBLIC SITE CONFIG (Read: public; Write: verified admin only)
+    // =========================================================================
+    match /siteConfig/public {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if isAdmin()
+        && isValidSiteConfig(incoming())
+        && (incoming().updatedBy == request.auth.token.email || incoming().updatedBy == request.auth.uid);
     }
 
     // =========================================================================

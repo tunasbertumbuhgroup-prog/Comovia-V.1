@@ -1,16 +1,14 @@
 import React, { useState } from 'react';
-import { Compass, Eye, Move3d, Layers, ChevronDown, ChevronUp } from 'lucide-react';
+import { Compass, Eye, Layers, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   WEBILD_STAGES,
   type WebildDisplayMode,
   type WebildStageInfo,
 } from './WebildTypes';
-import type { SceneAssetMode } from './PersistentSceneDirector';
 
 interface WebildDirectorHUDProps {
   currentStage: WebildStageInfo;
   mode: WebildDisplayMode;
-  assetMode?: SceneAssetMode;
   onModeChange: (mode: WebildDisplayMode) => void;
   onSelectStage: (stage: WebildStageInfo) => void;
   isId?: boolean;
@@ -19,7 +17,6 @@ interface WebildDirectorHUDProps {
 export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
   currentStage,
   mode,
-  assetMode = 'procedural_pbr',
   onModeChange,
   onSelectStage,
   isId = false,
@@ -33,16 +30,11 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
     window.scrollTo({ top: targetY, behavior: 'smooth' });
   };
 
-  const engineLabel =
-    mode === 'editorial_2d' || assetMode === 'cinema_25d'
-      ? '2.5D Cinema'
-      : assetMode === 'glb_loaded'
-      ? 'GLB Active'
-      : 'WebGL PBR · 2.5D';
+  const engineLabel = mode === 'editorial_2d' ? 'Still Cinema' : '2.5D Parallax';
 
   return (
     <aside
-      aria-label="3D Experience Director Controls"
+      aria-label="Cinema Chapter Controls"
       className="fixed bottom-4 right-3 z-40 max-w-[calc(100vw-1.5rem)] select-none sm:bottom-6 sm:right-6"
     >
       <div
@@ -61,13 +53,12 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
           <button
             type="button"
             onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? 'Expand 3D Director' : 'Collapse 3D Director'}
+            aria-label={collapsed ? 'Expand Cinema Chapters' : 'Collapse Cinema Chapters'}
             aria-expanded={!collapsed}
             className="comovia-link-light inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[#E2C799] comovia-cinema-text"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#E2C799] shadow-[0_0_8px_#E2C799]" />
             <span>
-              <span className="hidden sm:inline">3D · </span>
+              <span className="hidden sm:inline">CINEMA · </span>
               ACT 0{currentStage.index}/05
             </span>
             {collapsed ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
@@ -82,7 +73,7 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
 
         {!collapsed && (
           <div className="p-3.5 w-[272px] sm:w-[300px]">
-            {/* Active Stage Heading & Coordinates */}
+            {/* Active Stage Heading */}
             <div className="mb-3 border-b border-white/10 pb-2.5">
               <p className="font-display text-base font-medium text-[#F8F4EF] tracking-tight">
                 {isId ? currentStage.titleId : currentStage.titleEn}
@@ -125,32 +116,21 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
               </div>
             </div>
 
-            {/* Borderless Mode Links */}
+            {/* Borderless Mode Links (2.5D Depth Parallax vs Still Cinema) */}
             <div>
               <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#D6D1C7]/75">
-                {isId ? 'Mode Tampilan' : 'Viewport Mode'}
+                {isId ? 'Mode Tampilan' : 'Backdrop Mode'}
               </span>
-              <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+              <div className="mt-2 flex items-center gap-5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => onModeChange('scroll_sync')}
                   className={`comovia-link-light inline-flex items-center gap-1 font-medium ${
-                    mode === 'scroll_sync' ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
+                    mode !== 'editorial_2d' ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
                   }`}
                 >
                   <Eye className="h-3 w-3" aria-hidden="true" />
-                  <span>{isId ? 'Scroll' : 'Scroll'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onModeChange('free_orbit')}
-                  className={`comovia-link-light inline-flex items-center gap-1 font-medium ${
-                    mode === 'free_orbit' ? 'text-[#E2C799]' : 'text-[#D6D1C7]/80 hover:text-[#F8F4EF]'
-                  }`}
-                >
-                  <Move3d className="h-3 w-3" aria-hidden="true" />
-                  <span>{isId ? 'Orbit' : 'Orbit'}</span>
+                  <span>{isId ? '2.5D Parallax' : '2.5D Parallax'}</span>
                 </button>
 
                 <button
@@ -161,7 +141,7 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
                   }`}
                 >
                   <Layers className="h-3 w-3" aria-hidden="true" />
-                  <span>{isId ? '2.5D' : '2.5D'}</span>
+                  <span>{isId ? 'Latar Tenang' : 'Still Cinema'}</span>
                 </button>
               </div>
             </div>
@@ -171,4 +151,3 @@ export const WebildDirectorHUD: React.FC<WebildDirectorHUDProps> = ({
     </aside>
   );
 };
-

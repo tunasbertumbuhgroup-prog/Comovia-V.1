@@ -4,6 +4,8 @@ import {
   type CinemaScrimTone,
   type CinematicSceneStop,
 } from './CinematicAssetConfig';
+import { useSiteConfig } from '../../../context/SiteConfigContext';
+import { resolveSafeMediaUrl } from '../../../utils/partnerHub/documentAccess';
 
 interface FullBleedCinemaLayerProps {
   /** Scroll sync keeps depth-parallax active; editorial_2d uses calm static crossfade */
@@ -43,6 +45,7 @@ export const FullBleedCinemaLayer: React.FC<FullBleedCinemaLayerProps> = ({
   parallaxEnabled = true,
   onActiveStopChange,
 }) => {
+  const { config: siteConfig } = useSiteConfig();
   const [scrollProgress, setScrollProgress] = useState(0);
   const [pointer, setPointer] = useState({ x: 0, y: 0 });
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -157,10 +160,11 @@ export const FullBleedCinemaLayer: React.FC<FullBleedCinemaLayerProps> = ({
         const panX = enableDepth ? -pointer.x * 12 : 0;
         const panY = enableDepth ? -pointer.y * 8 : 0;
 
+        const resolvedSrc = resolveSafeMediaUrl(siteConfig.cinemaImages[stop.id], stop.imageUrl);
         return (
           <img
             key={stop.id}
-            src={stop.imageUrl}
+            src={resolvedSrc}
             alt=""
             decoding="async"
             loading={idx === 0 ? 'eager' : 'lazy'}

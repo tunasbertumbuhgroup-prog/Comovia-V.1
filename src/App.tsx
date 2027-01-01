@@ -44,6 +44,7 @@ import {
 } from './services/offlineDb';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { ThemeProvider, useTheme } from './theme/ThemeContext';
+import { SiteConfigProvider } from './context/SiteConfigContext';
 import { ExperienceCenterModal } from './components/workspace/ExperienceCenterModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { SiteHeader } from './components/SiteHeader';
@@ -1017,8 +1018,8 @@ function ComoviaAppRouter() {
       ? 'Microsoft'
       : primaryProvider.includes('apple')
       ? 'Apple'
-      : primaryProvider.includes('github')
-      ? 'GitHub'
+      : primaryProvider.includes('linkedin')
+      ? 'LinkedIn'
       : primaryProvider === 'password'
       ? 'Email'
       : 'Firebase';
@@ -1218,9 +1219,27 @@ function ComoviaAppRouter() {
     appendAudit('CATALOG_PUBLISH_TOGGLED', recordId, 'PUBLIC', 'Toggled public visibility.');
   };
 
+  const handleUpdateCatalogItem = (
+    recordId: string,
+    patch: Partial<
+      Pick<
+        PublishedCatalogItem,
+        'name' | 'summary' | 'imageUrl' | 'videoUrl' | 'pdfAssetUrl' | 'mediaFiles'
+      >
+    >
+  ) => {
+    const now = new Date().toISOString();
+    setCatalogItems((prev) =>
+      prev.map((item) =>
+        item.recordId === recordId ? { ...item, ...patch, updatedAt: now } : item
+      )
+    );
+    appendAudit('CATALOG_MEDIA_UPDATED', recordId, 'OPERATIONAL', 'Updated catalog media assets.');
+  };
+
   const handleDeleteCatalogItem = (recordId: string) => {
     setCatalogItems((prev) => prev.filter((item) => item.recordId !== recordId));
-    appendAudit('CATALOG_ITEM_DELETED', recordId, 'OPERATIONAL', 'Removed uploaded catalog item.');
+    appendAudit('CATALOG_ITEM_DELETED', recordId, 'OPERATIONAL', 'Removed catalog item.');
   };
 
   const handleSaveConnectedApp = (appId: string, endpointOrUrl: string, enabled: boolean) => {
@@ -1753,6 +1772,10 @@ function ComoviaAppRouter() {
         version: nextVersion,
         uploadedBy: 'Partner Document Upload',
         uploadedAt: now,
+        uploadedBySide: 'partner',
+        lockedByInternal: false,
+        visibleToPartner: true,
+        isAgreementOrCooperation: payload.categoryGroup === 'agreement',
       };
       return {
         ...prev,
@@ -2396,6 +2419,128 @@ function ComoviaAppRouter() {
     });
   };
 
+  const handleInternalCreateDocument = (payload: {
+    organizationId: string;
+    categoryGroup: DocumentCategoryGroup;
+    documentType: string;
+    fileName: string;
+    documentNumber?: string;
+    documentUrl?: string;
+    notes?: string;
+    visibleToPartner: boolean;
+    lockedByInternal: boolean;
+    isAgreementOrCooperation: boolean;
+  }) => {
+    const now = new Date().toISOString();
+    const actorName = currentUser?.name || fbUser?.email || 'Internal Admin';
+    setHubState((prev) => {
+      const id = `DOC-${Date.now().toString(36).toUpperCase()}`;
+      const newDoc: PartnerDocumentRecord = {
+        id,
+        organizationId: payload.organizationId.trim() || 'ORG-TBG-INTERNAL',
+        categoryGroup: payload.categoryGroup,
+        documentType: payload.documentType.trim() || 'Administrasi Kerjasama',
+        fileName: payload.fileName.trim(),
+        mimeType: 'application/pdf',
+        sizeBytes: 0,
+        objectKey: `internal/${payload.organizationId || 'global'}/${id}`,
+        checksumSha256: `sha256-int-${Date.now().toString(36)}`,
+        documentNumber: payload.documentNumber?.trim() || undefined,
+        documentUrl: payload.documentUrl?.trim() || undefined,
+        notes: payload.notes?.trim() || undefined,
+        verificationStatus: payload.isAgreementOrCooperation ? 'VERIFIED' : 'UPLOADED',
+        version: 1,
+        uploadedBy: actorName,
+        uploadedAt: now,
+        uploadedBySide: 'internal',
+        lockedByInternal: payload.lockedByInternal,
+        visibleToPartner: payload.visibleToPartner,
+        isAgreementOrCooperation: payload.isAgreementOrCooperation,
+      };
+      return {
+        ...prev,
+        documents: [newDoc, ...prev.documents],
+        auditEvents: [
+          makeHubAuditEvent(
+            newDoc.organizationId,
+            actorName,
+            'document_admin',
+            'INTERNAL_DOCUMENT_CREATED',
+            'document',
+            id,
+            `Dokumen "${newDoc.fileName}" dibuat (terkunci: ${newDoc.lockedByInternal ? 'ya' : 'tidak'}, terlihat mitra: ${newDoc.visibleToPartner ? 'ya' : 'tidak'}).`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleInternalUpdateDocument = (
+    docId: string,
+    patch: Partial<
+      Pick<
+        PartnerDocumentRecord,
+        | 'fileName'
+        | 'documentType'
+        | 'documentNumber'
+        | 'documentUrl'
+        | 'notes'
+        | 'reviewerNote'
+        | 'lockedByInternal'
+        | 'visibleToPartner'
+        | 'isAgreementOrCooperation'
+        | 'categoryGroup'
+      >
+    >
+  ) => {
+    const actorName = currentUser?.name || fbUser?.email || 'Internal Admin';
+    setHubState((prev) => {
+      const target = prev.documents.find((d) => d.id === docId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        documents: prev.documents.map((d) => (d.id === docId ? { ...d, ...patch } : d)),
+        auditEvents: [
+          makeHubAuditEvent(
+            target.organizationId,
+            actorName,
+            'document_admin',
+            'INTERNAL_DOCUMENT_UPDATED',
+            'document',
+            docId,
+            `Memperbarui metadata/kontrol akses dokumen "${patch.fileName || target.fileName}".`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
+  const handleInternalDeleteDocument = (docId: string) => {
+    const actorName = currentUser?.name || fbUser?.email || 'Internal Admin';
+    setHubState((prev) => {
+      const target = prev.documents.find((d) => d.id === docId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        documents: prev.documents.filter((d) => d.id !== docId),
+        auditEvents: [
+          makeHubAuditEvent(
+            target.organizationId,
+            actorName,
+            'document_admin',
+            'INTERNAL_DOCUMENT_DELETED',
+            'document',
+            docId,
+            `Menghapus dokumen "${target.fileName}" dari pusat dokumen.`
+          ),
+          ...prev.auditEvents,
+        ],
+      };
+    });
+  };
+
   const renderProtectedWorkspace = (
     forcedTab?: WorkspaceTab,
     initialPartnerConsoleTab?: InternalHubTab
@@ -2460,6 +2605,7 @@ function ComoviaAppRouter() {
         onSaveRfqToContacts={handleSaveRfqToContacts}
         onPublishCatalogItem={handlePublishCatalogItem}
         onUpdateCatalogStock={handleUpdateCatalogStock}
+        onUpdateCatalogItem={handleUpdateCatalogItem}
         onToggleCatalogPublish={handleToggleCatalogPublish}
         onDeleteCatalogItem={handleDeleteCatalogItem}
         onSaveConnectedApp={handleSaveConnectedApp}
@@ -2469,6 +2615,9 @@ function ComoviaAppRouter() {
         onDecideHubSupplierStatus={handleInternalDecideSupplierStatus}
         onApproveHubCatalogueProduct={handleInternalApproveCatalogueProduct}
         onGenerateHubAgreementDraft={handleInternalGenerateAgreementDraft}
+        onCreateHubDocument={handleInternalCreateDocument}
+        onUpdateHubDocument={handleInternalUpdateDocument}
+        onDeleteHubDocument={handleInternalDeleteDocument}
       />
     </WorkspaceAccessGate>
   );
@@ -2853,9 +3002,11 @@ export default function App() {
     <ThemeProvider>
       <ThemeAwareMotion>
         <LanguageProvider>
-          <BrowserRouter>
-            <ComoviaAppRouter />
-          </BrowserRouter>
+          <SiteConfigProvider>
+            <BrowserRouter>
+              <ComoviaAppRouter />
+            </BrowserRouter>
+          </SiteConfigProvider>
         </LanguageProvider>
       </ThemeAwareMotion>
     </ThemeProvider>

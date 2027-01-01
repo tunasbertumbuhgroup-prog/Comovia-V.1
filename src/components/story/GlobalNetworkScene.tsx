@@ -1,51 +1,22 @@
-import React, { Suspense, useRef, useState } from 'react';
-import { useMotionValueEvent, useScroll } from 'framer-motion';
-import { Anchor, Globe2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Anchor, ArrowRight, Globe2 } from 'lucide-react';
 import type { StoryLocalePack } from '../../i18n/storyTranslations';
 import { NETWORK_CORRIDORS } from '../../data/storyContent';
 import { ScrollReveal, StaggeredTextReveal } from '../MotionPrimitives';
-import { NetworkStaticFallback } from './StoryFallbacks';
-
-const GlobalNetworkScene3D = React.lazy(() => import('./GlobalNetworkScene3D'));
 
 interface GlobalNetworkSceneProps {
   copy: StoryLocalePack['ch07'];
 }
 
-class NetworkErrorBoundary extends React.Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
 export const GlobalNetworkScene: React.FC<GlobalNetworkSceneProps> = ({ copy }) => {
-  const sectionRef = useRef<HTMLElement>(null);
   const [scope, setScope] = useState<'international' | 'domestic'>('international');
   const [selectedCorridorId, setSelectedCorridorId] = useState<string>(NETWORK_CORRIDORS[0].id);
-  const [scrollProg, setScrollProg] = useState(0.4);
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-
-  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    setScrollProg(latest);
-  });
 
   const corridors = NETWORK_CORRIDORS.filter((c) => c.scope === scope);
-  const fallbackEl = <NetworkStaticFallback corridors={corridors} />;
+  const selected = corridors.find((c) => c.id === selectedCorridorId) || corridors[0];
 
   return (
     <section
-      ref={sectionRef}
       id="ch-07"
       className="relative scroll-mt-16 bg-transparent text-[#F8F4EF] md:scroll-mt-[72px]"
     >
@@ -75,7 +46,7 @@ export const GlobalNetworkScene: React.FC<GlobalNetworkSceneProps> = ({ copy }) 
                   if (first) setSelectedCorridorId(first.id);
                 }}
                 aria-pressed={scope === 'international'}
-                className={`comovia-link-light text-xs font-semibold uppercase tracking-[0.08em] ${
+                className={`comovia-link-light inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${
                   scope === 'international' ? 'text-[#E2C799]' : 'text-[#DCD7CE]'
                 }`}
               >
@@ -90,7 +61,7 @@ export const GlobalNetworkScene: React.FC<GlobalNetworkSceneProps> = ({ copy }) 
                   if (first) setSelectedCorridorId(first.id);
                 }}
                 aria-pressed={scope === 'domestic'}
-                className={`comovia-link-light text-xs font-semibold uppercase tracking-[0.08em] ${
+                className={`comovia-link-light inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${
                   scope === 'domestic' ? 'text-[#E2C799]' : 'text-[#DCD7CE]'
                 }`}
               >
@@ -101,28 +72,43 @@ export const GlobalNetworkScene: React.FC<GlobalNetworkSceneProps> = ({ copy }) 
           </div>
         </ScrollReveal>
 
-        <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12 items-center">
-          {/* Frameless Interactive Scroll-Driven 3D Network Globe */}
-          <div className="lg:col-span-6">
-            <div className="relative h-[340px] sm:h-[420px] w-full overflow-hidden rounded-sm bg-[#0A0F19]/40 backdrop-blur-[2px]">
-              <NetworkErrorBoundary fallback={fallbackEl}>
-                <Suspense fallback={fallbackEl}>
-                  <GlobalNetworkScene3D
-                    scope={scope}
-                    selectedCorridorId={selectedCorridorId}
-                    scrollProgress={scrollProg}
-                  />
-                </Suspense>
-              </NetworkErrorBoundary>
-              <div className="pointer-events-none absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono text-[#E2C799]">
-                <span>{copy.originNodeLabel}</span>
-                <span>{corridors.length} CORRIDORS</span>
+        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* Lightweight Editorial Corridor Detail (3D Earth globe removed) */}
+          <div className="lg:col-span-5">
+            {selected && (
+              <div className="comovia-cinema-surface rounded-sm p-7 space-y-5">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.1em] text-[#E2C799]">
+                  <span>{copy.originNodeLabel}</span>
+                  <span>{corridors.length} Corridors</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 font-mono text-2xl font-semibold text-[#F8F4EF]">
+                  <span className="text-[#E2C799]">{selected.originCode}</span>
+                  <ArrowRight className="h-5 w-5 text-[#E2C799]/80" aria-hidden="true" />
+                  <span>{selected.destCode}</span>
+                </div>
+
+                <div>
+                  <p className="font-display text-3xl font-semibold leading-tight text-[#F8F4EF]">
+                    {selected.originName} → {selected.destName}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-[#DCD7CE]">
+                    {selected.cargoFocus}
+                  </p>
+                </div>
+
+                <div className="border-t border-white/15 pt-4 flex items-center justify-between gap-4 text-xs">
+                  <span className="text-[#DCD7CE]">Incoterms</span>
+                  <span className="font-mono font-semibold text-[#E2C799]">
+                    {selected.incoterms}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Clickable Frosted Corridor Specification List */}
-          <div className="lg:col-span-6 space-y-3">
+          {/* Clickable Corridor List */}
+          <div className="lg:col-span-7 space-y-3">
             {corridors.map((c) => {
               const active = c.id === selectedCorridorId;
               return (

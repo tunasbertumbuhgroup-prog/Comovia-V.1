@@ -21,6 +21,12 @@ import type {
 import type { PartnerHubCopy } from '../../i18n/partnerHubText';
 import { authorizePartnerAction } from '../../utils/partnerHub/stateMachines';
 import { validatePartnerUploadSignature } from '../../utils/partnerHub/aiSanitizer';
+import {
+  canPartnerEditOrReplaceDocument,
+  isAgreementDocument,
+  isDocumentVisibleToPartner,
+  validateSafeMediaUrl,
+} from '../../utils/partnerHub/documentAccess';
 
 interface Props {
   pt: PartnerHubCopy;
@@ -93,11 +99,31 @@ export const PartnerHubVerificationAndDocsView: React.FC<Props> = ({
   }).allowed;
 
   const orgDecisions = decisions.filter((d) => d.organizationId === org.id);
+  const visibleDocs = docs.filter((d) => isDocumentVisibleToPartner(d));
 
   const handleFileChange = async (file: File | null) => {
     if (!file) return;
     setUploadError('');
     setUploadSuccess('');
+    if (uploadCat === 'agreement') {
+      setUploadError(
+        isId
+          ? 'Dokumen perjanjian/kerjasama hanya dapat dikelola oleh tim Internal COMOVIA (read-only bagi mitra).'
+          : 'Agreement/cooperation documents are managed exclusively by Internal COMOVIA (read-only for partners).'
+      );
+      return;
+    }
+    const matchingExisting = docs.find(
+      (d) => d.documentType === uploadDocType && !canPartnerEditOrReplaceDocument(d)
+    );
+    if (matchingExisting) {
+      setUploadError(
+        isId
+          ? `Dokumen "${matchingExisting.fileName}" dikunci atau berasal dari kesepakatan Internal sehingga tidak dapat diubah oleh mitra.`
+          : `Document "${matchingExisting.fileName}" is locked or an Internal agreement and cannot be replaced by partners.`
+      );
+      return;
+    }
     const buf = await file.slice(0, 8).arrayBuffer();
     const hex = Array.from(new Uint8Array(buf))
       .map((b) => b.toString(16).padStart(2, '0'))
@@ -393,26 +419,78 @@ export const PartnerHubVerificationAndDocsView: React.FC<Props> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E2DC]">
-              {docs.map((doc) => {
-                const isRestricted = doc.documentType.includes('bank') || doc.categoryGroup === 'legal_entity';
-                const masked = isRestricted && !canViewRestrictedBank;
-                return (
-                  <tr key={doc.id}>
-                    <td className="py-2.5 pr-4">
-                      <p className="font-semibold text-[#1C1C1E]">
-                        {masked ? (isId ? 'Berkas Terbatas (Hak Akses Keuangan/Legal Diperlukan)' : 'Restricted File (Finance/Owner Only)') : doc.fileName}
-                      </p>
-                      {doc.reviewerNote && !masked && (
-                        <p className="mt-0.5 text-[11px] text-amber-800">{doc.reviewerNote}</p>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4 text-[#5A5A60]">{doc.categoryGroup}</td>
-                    <td className="py-2.5 pr-4 font-mono">v{doc.version}</td>
-                    <td className="py-2.5 pr-4 font-mono">{doc.expiryDate || '—'}</td>
-                    <td className="py-2.5 font-mono text-[11px] font-semibold">{doc.verificationStatus}</td>
-                  </tr>
-                );
-              })}
+              {visibleDocs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-5 text-center text-[#5A5A60]">
+                    {isId
+                      ? 'Belum ada dokumen yang ditampilkan untuk organisasi Anda.'
+                      : 'No documents are currently visible for your organization.'}
+                  </td>
+                </tr>
+              ) : (
+                visibleDocs.map((doc) => {
+                  const isRestricted =
+                    doc.documentType.includes('bank') || doc.categoryGroup === 'legal_entity';
+                  const masked = isRestricted && !canViewRestrictedBank;
+                  const readOnly = !canPartnerEditOrReplaceDocument(doc);
+                  const agreementFlag = isAgreementDocument(doc);
+                  const safeUrl =
+                    doc.documentUrl && validateSafeMediaUrl(doc.documentUrl)
+                      ? doc.documentUrl
+                      : null;
+                  return (
+                    <tr key={doc.id}>
+                      <td className="py-2.5 pr-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-[#1C1C1E]">
+                            {masked
+                              ? isId
+                                ? 'Berkas Terbatas (Hak Akses Keuangan/Legal Diperlukan)'
+                                : 'Restricted File (Finance/Owner Only)'
+                              : doc.fileName}
+                          </p>
+                          {readOnly && (
+                            <span className="inline-flex items-center gap-1 rounded-sm border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#5A5A60]">
+                              <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                              {agreementFlag
+                                ? isId
+                                  ? 'Kerjasama · Read-Only'
+                                  : 'Agreement · Read-Only'
+                                : isId
+                                ? 'Terkunci · Read-Only'
+                                : 'Locked · Read-Only'}
+                            </span>
+                          )}
+                          {safeUrl && !masked && (
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-semibold text-[#6B1D2F] underline underline-offset-2"
+                            >
+                              {isId ? 'Lihat' : 'View'}
+                            </a>
+                          )}
+                        </div>
+                        {(doc.notes || doc.reviewerNote) && !masked && (
+                          <p className="mt-0.5 text-[11px] text-amber-800">
+                            {doc.notes || doc.reviewerNote}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4 text-[#5A5A60]">
+                        {doc.categoryGroup}
+                        {doc.uploadedBySide === 'internal' ? ' (Internal)' : ''}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono">v{doc.version}</td>
+                      <td className="py-2.5 pr-4 font-mono">{doc.expiryDate || '—'}</td>
+                      <td className="py-2.5 font-mono text-[11px] font-semibold">
+                        {doc.verificationStatus}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

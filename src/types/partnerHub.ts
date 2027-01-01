@@ -248,6 +248,18 @@ export interface PartnerDocumentRecord {
   version: number;
   uploadedBy: string;
   uploadedAt: string;
+  /** Which party originated the document ('internal' = read-only for partners). */
+  uploadedBySide?: 'internal' | 'partner';
+  /** When true, partners cannot replace/edit this document. */
+  lockedByInternal?: boolean;
+  /** When false, this document is hidden from the Partner Hub view. */
+  visibleToPartner?: boolean;
+  /** Marks cooperation/agreement files (MoU, PKS, NDA, etc.) as read-only for partners. */
+  isAgreementOrCooperation?: boolean;
+  /** Optional validated external/local URL to preview/open the file. */
+  documentUrl?: string;
+  /** Internal editable note/summary. */
+  notes?: string;
 }
 
 export interface SignatureEvent {

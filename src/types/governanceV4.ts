@@ -84,7 +84,6 @@ export type AuthProviderMethodId =
   | 'linkedin_oidc'
   | 'email_verified'
   | 'passkey'
-  | 'github'
   | 'whatsapp_otp';
 
 export interface LinkedAuthProvider {

@@ -67,9 +67,9 @@ const AppleMark = () => (
   </svg>
 );
 
-const GithubMark = () => (
-  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true">
-    <path d="M12 .5C5.648.5.5 5.648.5 12c0 5.084 3.292 9.395 7.868 10.916.575.106.785-.25.785-.556 0-.274-.01-1.001-.015-1.964-3.2.695-3.875-1.542-3.875-1.542-.523-1.329-1.277-1.682-1.277-1.682-1.044-.714.079-.7.079-.7 1.154.081 1.761 1.185 1.761 1.185 1.026 1.758 2.692 1.25 3.347.956.104-.743.402-1.25.73-1.538-2.555-.29-5.242-1.278-5.242-5.687 0-1.256.449-2.283 1.185-3.088-.119-.29-.513-1.46.112-3.044 0 0 .966-.309 3.164 1.18a11.02 11.02 0 0 1 2.88-.387c.977.004 1.962.132 2.88.387 2.196-1.489 3.16-1.18 3.16-1.18.627 1.584.233 2.754.114 3.044.738.805 1.184 1.832 1.184 3.088 0 4.42-2.691 5.394-5.255 5.679.413.356.781 1.057.781 2.13 0 1.538-.014 2.778-.014 3.156 0 .309.208.668.791.555C20.211 21.391 23.5 17.082 23.5 12 23.5 5.648 18.352.5 12 .5z" />
+const LinkedInMark = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 fill-[#0A66C2]" aria-hidden="true">
+    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
   </svg>
 );
 
@@ -350,8 +350,8 @@ export const PortalLoginModal: React.FC<Props> = ({
               </h2>
               <p className="mt-0.5 text-xs text-[#475569]">
                 {isId
-                  ? 'Multi-perangkat & multi-akun (Google, Microsoft, Apple, GitHub, Email).'
-                  : 'Multi-device & multi-account (Google, Microsoft, Apple, GitHub, Email).'}
+                  ? 'Multi-perangkat & multi-akun (Google, Microsoft, Apple, LinkedIn, Email).'
+                  : 'Multi-device & multi-account (Google, Microsoft, Apple, LinkedIn, Email).'}
               </p>
             </div>
 
@@ -445,7 +445,7 @@ export const PortalLoginModal: React.FC<Props> = ({
                 [
                   ['microsoft.com', 'Microsoft', <MicrosoftMark key="ms" />],
                   ['apple.com', 'Apple', <AppleMark key="ap" />],
-                  ['github.com', 'GitHub', <GithubMark key="gh" />],
+                  ['oidc.linkedin', 'LinkedIn', <LinkedInMark key="li" />],
                 ] as Array<[SocialProviderId, string, React.ReactNode]>
               ).map(([id, label, icon]) => (
                 <button
@@ -460,6 +460,15 @@ export const PortalLoginModal: React.FC<Props> = ({
                 </button>
               ))}
             </div>
+            <p className="text-[10.5px] leading-relaxed text-[#64748B]">
+              {audience === 'internal'
+                ? isId
+                  ? 'Internal dapat berpindah antar beberapa akun milik sendiri (Google Workspace, Microsoft 365, Apple, LinkedIn, Email). Passkey & verifikasi WhatsApp/SMS berstatus tersedia untuk konfigurasi lanjutan.'
+                  : 'Internal users can switch across multiple owned accounts (Google Workspace, Microsoft 365, Apple, LinkedIn, Email). Passkey & WhatsApp/SMS verification are available for advanced setup.'
+                : isId
+                ? 'Passkey & verifikasi WhatsApp/SMS: tersedia untuk konfigurasi lanjutan oleh administrator.'
+                : 'Passkey & WhatsApp/SMS verification: available for setup by the administrator.'}
+            </p>
           </div>
 
           <div className="flex items-center gap-3 text-[11px] text-[#94A3B8]">

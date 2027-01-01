@@ -12,9 +12,18 @@ import {
   Plus,
   Search,
   ExternalLink,
+  Video,
+  Paperclip,
+  Pencil,
+  X,
   Loader2,
 } from 'lucide-react';
-import type { MarketDivision, PublishedCatalogItem, StockStatus } from '../../types/domain';
+import type {
+  CatalogMediaFile,
+  MarketDivision,
+  PublishedCatalogItem,
+  StockStatus,
+} from '../../types/domain';
 import {
   calculatePublicPrice,
   formatBytes,
@@ -23,6 +32,7 @@ import {
   processCatalogUploadFile,
   type CompressionOutcome,
 } from '../../utils/catalogPricing';
+import { validateSafeMediaUrl } from '../../utils/partnerHub/documentAccess';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { getWorkspaceText } from '../../i18n/workspaceText';
 import { getFirebaseAuthHeaders } from '../../services/authHeaders';
@@ -33,6 +43,15 @@ interface Props {
     item: Omit<PublishedCatalogItem, 'recordId' | 'orgId' | 'createdAt' | 'updatedAt'>
   ) => void;
   onUpdateItemStock: (recordId: string, stockStatus: StockStatus) => void;
+  onUpdateItem?: (
+    recordId: string,
+    patch: Partial<
+      Pick<
+        PublishedCatalogItem,
+        'name' | 'summary' | 'imageUrl' | 'videoUrl' | 'pdfAssetUrl' | 'mediaFiles'
+      >
+    >
+  ) => void;
   onTogglePublish: (recordId: string) => void;
   onDeleteItem: (recordId: string) => void;
 }
@@ -101,11 +120,89 @@ export const CatalogUploadView: React.FC<Props> = ({
   items,
   onPublishItem,
   onUpdateItemStock,
+  onUpdateItem,
   onTogglePublish,
   onDeleteItem,
 }) => {
   const { activeLanguage } = useLanguage();
   const wt = useMemo(() => getWorkspaceText(activeLanguage.baseCode), [activeLanguage.baseCode]);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editImageUrl, setEditImageUrl] = useState('');
+  const [editVideoUrl, setEditVideoUrl] = useState('');
+  const [editPdfUrl, setEditPdfUrl] = useState('');
+  const [editFiles, setEditFiles] = useState<CatalogMediaFile[]>([]);
+  const [newFileLabel, setNewFileLabel] = useState('');
+  const [newFileUrl, setNewFileUrl] = useState('');
+
+  const openMediaEditor = (item: PublishedCatalogItem) => {
+    setEditingItemId(item.recordId);
+    setEditImageUrl(item.imageUrl || '');
+    setEditVideoUrl(item.videoUrl || '');
+    setEditPdfUrl(item.pdfAssetUrl || '');
+    setEditFiles(item.mediaFiles ? [...item.mediaFiles] : []);
+    setNewFileLabel('');
+    setNewFileUrl('');
+    setError('');
+  };
+
+  const handleSaveMediaEdit = (recordId: string) => {
+    if (editImageUrl.trim() && !validateSafeMediaUrl(editImageUrl)) {
+      setError('URL foto tidak valid. Gunakan https://, http://, atau /assets/.');
+      return;
+    }
+    if (editVideoUrl.trim() && !validateSafeMediaUrl(editVideoUrl)) {
+      setError('URL video tidak valid. Gunakan https:// atau http://.');
+      return;
+    }
+    if (editPdfUrl.trim() && !validateSafeMediaUrl(editPdfUrl)) {
+      setError('URL dokumen/PDF tidak valid.');
+      return;
+    }
+    onUpdateItem?.(recordId, {
+      imageUrl: editImageUrl.trim() || undefined,
+      videoUrl: editVideoUrl.trim() || undefined,
+      pdfAssetUrl: editPdfUrl.trim() || undefined,
+      mediaFiles: editFiles,
+    });
+    setEditingItemId(null);
+    setSuccessMsg('Media foto, video & file katalog berhasil diperbarui.');
+  };
+
+  const handleUploadReplacementPhoto = async (file?: File) => {
+    if (!file) return;
+    try {
+      const compressed = await processCatalogUploadFile(file);
+      if (compressed.kind === 'pdf_vector_preserved') {
+        setError('Pilih berkas gambar (JPG, PNG, WebP) untuk mengganti foto.');
+        return;
+      }
+      setEditImageUrl(compressed.dataUrl);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memproses foto.');
+    }
+  };
+
+  const handleAddAttachmentFile = () => {
+    if (!newFileLabel.trim() || !newFileUrl.trim()) return;
+    if (!validateSafeMediaUrl(newFileUrl)) {
+      setError('URL file lampiran tidak aman atau tidak valid.');
+      return;
+    }
+    setEditFiles((prev) => [
+      ...prev,
+      {
+        id: `MF-${Date.now().toString(36)}`,
+        name: newFileLabel.trim(),
+        url: newFileUrl.trim(),
+        mimeType: 'application/octet-stream',
+        sizeLabel: 'URL',
+      },
+    ]);
+    setNewFileLabel('');
+    setNewFileUrl('');
+    setError('');
+  };
 
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [asset, setAsset] = useState<CompressionOutcome | null>(null);
@@ -865,18 +962,162 @@ export const CatalogUploadView: React.FC<Props> = ({
                             <EyeOff className="h-3.5 w-3.5 text-[#94A3B8]" />
                           )}
                         </button>
-                        {item.source === 'supplier_upload' && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteItem(item.recordId)}
-                            title="Hapus"
-                            className="rounded-sm border border-[#0E1525]/15 bg-white p-1 text-[#7A1F33]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => openMediaEditor(item)}
+                          title="Kelola Foto, Video & File"
+                          className="rounded-sm border border-[#0E1525]/15 bg-white p-1 text-[#0B1220] hover:bg-[#FAF8F4]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteItem(item.recordId)}
+                          title="Hapus item"
+                          className="rounded-sm border border-[#0E1525]/15 bg-white p-1 text-[#7A1F33] hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
+
+                    {(item.videoUrl || (item.mediaFiles && item.mediaFiles.length > 0)) && (
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#475569]">
+                        {item.videoUrl && (
+                          <span className="inline-flex items-center gap-1">
+                            <Video className="h-3 w-3 text-[#7A1F33]" /> Video
+                          </span>
+                        )}
+                        {item.mediaFiles && item.mediaFiles.length > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <Paperclip className="h-3 w-3 text-[#9B7B3A]" /> {item.mediaFiles.length} file
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {editingItemId === item.recordId && (
+                      <div className="space-y-2 rounded-sm border border-[#C5A25D]/40 bg-white p-2.5 text-[11px]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-[#0B1220]">Media &amp; File Katalog</span>
+                          <button type="button" onClick={() => setEditingItemId(null)} aria-label="Tutup editor media">
+                            <X className="h-3.5 w-3.5 text-[#64748B]" />
+                          </button>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] text-[#64748B]">Foto Produk (URL atau Upload)</label>
+                          <div className="flex gap-1.5">
+                            <input
+                              value={editImageUrl}
+                              onChange={(e) => setEditImageUrl(e.target.value)}
+                              placeholder="https://... atau /assets/..."
+                              className="min-w-0 flex-1 rounded-sm border border-[#0E1525]/20 px-2 py-1 font-mono text-[10px]"
+                            />
+                            {editImageUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setEditImageUrl('')}
+                                className="rounded-sm border border-rose-300 px-1.5 text-[10px] text-rose-700"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </div>
+                          <label className="inline-block cursor-pointer text-[10px] font-semibold text-[#7A1F33] underline">
+                            Ganti dari perangkat
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={(e) => void handleUploadReplacementPhoto(e.target.files?.[0])}
+                            />
+                          </label>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-[#64748B]">URL Video Produk</label>
+                          <div className="flex gap-1.5">
+                            <input
+                              value={editVideoUrl}
+                              onChange={(e) => setEditVideoUrl(e.target.value)}
+                              placeholder="https://... (.mp4 / YouTube)"
+                              className="min-w-0 flex-1 rounded-sm border border-[#0E1525]/20 px-2 py-1 font-mono text-[10px]"
+                            />
+                            {editVideoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setEditVideoUrl('')}
+                                className="rounded-sm border border-rose-300 px-1.5 text-[10px] text-rose-700"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-[#64748B]">URL PDF Katalog</label>
+                          <input
+                            value={editPdfUrl}
+                            onChange={(e) => setEditPdfUrl(e.target.value)}
+                            placeholder="https://..."
+                            className="w-full rounded-sm border border-[#0E1525]/20 px-2 py-1 font-mono text-[10px]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] text-[#64748B]">Lampiran File Lainnya</label>
+                          {editFiles.map((f) => (
+                            <div key={f.id} className="flex items-center justify-between gap-1 text-[10px]">
+                              <span className="truncate">{f.name}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditFiles((prev) => prev.filter((x) => x.id !== f.id))
+                                }
+                                className="text-rose-700"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          ))}
+                          <div className="flex gap-1">
+                            <input
+                              value={newFileLabel}
+                              onChange={(e) => setNewFileLabel(e.target.value)}
+                              placeholder="Label"
+                              className="w-1/3 rounded-sm border border-[#0E1525]/20 px-1.5 py-0.5 text-[10px]"
+                            />
+                            <input
+                              value={newFileUrl}
+                              onChange={(e) => setNewFileUrl(e.target.value)}
+                              placeholder="https://..."
+                              className="min-w-0 flex-1 rounded-sm border border-[#0E1525]/20 px-1.5 py-0.5 font-mono text-[10px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddAttachmentFile}
+                              className="rounded-sm bg-[#0B1220] px-2 py-0.5 text-[10px] text-white"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingItemId(null)}
+                            className="rounded-sm border border-[#0E1525]/15 px-2.5 py-1 text-[10px]"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveMediaEdit(item.recordId)}
+                            className="rounded-sm bg-[#7A1F33] px-2.5 py-1 text-[10px] font-semibold text-white"
+                          >
+                            Simpan Media
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
                       <span className="text-[#475569]">

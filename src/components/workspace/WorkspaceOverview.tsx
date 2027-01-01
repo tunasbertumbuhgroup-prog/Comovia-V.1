@@ -72,7 +72,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
     if (widgetKey === 'kpi-strip') {
       return (
         <div key="kpi-strip" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-sm border border-[#0E1525]/12 bg-white p-5">
+          <div className="comovia-glass-panel rounded-2xl p-5">
             <p className="text-xs font-medium text-[#64748B]">Active Buyer RFQs (DEMO)</p>
             <p className="mt-2 font-mono text-3xl font-semibold text-[#0B1220] tabular-nums">
               {rfqs.length}
@@ -80,7 +80,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
             <p className="mt-1 text-xs text-[#475569] tabular-nums">{totalVolumeMt} MT total demand</p>
           </div>
 
-          <div className="rounded-sm border border-[#0E1525]/12 bg-white p-5">
+          <div className="comovia-glass-panel rounded-2xl p-5">
             <p className="text-xs font-medium text-[#64748B]">Estimated Pipeline (USD · DEMO)</p>
             <p className="mt-2 font-mono text-3xl font-semibold text-[#0B1220] tabular-nums">
               {canViewFinance ? `$${totalEstimatedUsd.toLocaleString('en-US')}` : 'Restricted'}
@@ -92,7 +92,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
             </p>
           </div>
 
-          <div className="rounded-sm border border-[#0E1525]/12 bg-white p-5">
+          <div className="comovia-glass-panel rounded-2xl p-5">
             <p className="text-xs font-medium text-[#64748B]">Pending Human Approvals</p>
             <p className="mt-2 font-mono text-3xl font-semibold text-[#7A1F33] tabular-nums">
               {pendingApprovals.length}
@@ -100,7 +100,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
             <p className="mt-1 text-xs text-[#475569]">Mandatory executive gates</p>
           </div>
 
-          <div className="rounded-sm border border-[#0E1525]/12 bg-white p-5">
+          <div className="comovia-glass-panel rounded-2xl p-5">
             <p className="text-xs font-medium text-[#64748B]">Suppliers & Jobs (DEMO)</p>
             <p className="mt-2 font-mono text-3xl font-semibold text-[#0B1220] tabular-nums">
               {suppliers.length}
@@ -115,7 +115,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
 
     if (widgetKey === 'approval-queue') {
       return (
-        <section key="approval-queue" className="rounded-sm border border-[#0E1525]/12 bg-white p-6">
+        <section key="approval-queue" className="comovia-glass-panel rounded-2xl p-6">
           <div className="flex items-center justify-between gap-4 border-b border-[#0E1525]/10 pb-4">
             <h2 className="font-display text-2xl font-semibold text-[#0B1220]">
               Human Approval Queue
@@ -163,7 +163,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
 
     if (widgetKey === 'audit-activity') {
       return (
-        <section key="audit-activity" className="rounded-sm border border-[#0E1525]/12 bg-white p-6">
+        <section key="audit-activity" className="comovia-glass-panel rounded-2xl p-6">
           <div className="flex items-center justify-between gap-4 border-b border-[#0E1525]/10 pb-4">
             <h2 className="font-display text-2xl font-semibold text-[#0B1220]">
               Audit History
@@ -233,7 +233,7 @@ export const WorkspaceOverview: React.FC<Props> = ({
 
     // quick-actions widget
     return (
-      <section key="quick-actions" className="rounded-sm border border-[#0E1525]/12 bg-white p-6">
+      <section key="quick-actions" className="comovia-glass-panel rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#0E1525]/10 pb-4">
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-[#7A1F33]" aria-hidden="true" />

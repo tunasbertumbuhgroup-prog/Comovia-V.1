@@ -1,6 +1,5 @@
 import {
   createUserWithEmailAndPassword,
-  GithubAuthProvider,
   GoogleAuthProvider,
   OAuthProvider,
   sendEmailVerification,
@@ -13,7 +12,7 @@ import {
 import { auth } from '../lib/firebase';
 import { clearDriveToken } from './googleDriveAuth';
 
-export type SocialProviderId = 'microsoft.com' | 'apple.com' | 'github.com';
+export type SocialProviderId = 'microsoft.com' | 'apple.com' | 'oidc.linkedin';
 
 export async function signInWithGoogleAccount(): Promise<User> {
   const provider = new GoogleAuthProvider();
@@ -23,15 +22,14 @@ export async function signInWithGoogleAccount(): Promise<User> {
 }
 
 export async function signInWithSocialProvider(providerId: SocialProviderId): Promise<User> {
-  if (providerId === 'github.com') {
-    const provider = new GithubAuthProvider();
-    provider.setCustomParameters({ allow_signup: 'true' });
-    const cred = await signInWithPopup(auth, provider);
-    return cred.user;
-  }
   const provider = new OAuthProvider(providerId);
   if (providerId === 'microsoft.com') {
     provider.setCustomParameters({ prompt: 'select_account' });
+  }
+  if (providerId === 'oidc.linkedin') {
+    provider.addScope('openid');
+    provider.addScope('profile');
+    provider.addScope('email');
   }
   const cred = await signInWithPopup(auth, provider);
   return cred.user;
